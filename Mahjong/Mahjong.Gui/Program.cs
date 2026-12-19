@@ -26,6 +26,18 @@ static class Program
             int? seed = args.Length > 1 ? int.Parse(args[1]) : null;
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             const string saved = "Config/gui.json";
+            const string soundPath = "Config/sound.json";
+            var sound = SoundOptions.Load(soundPath);
+            void Remember(SoundOptions current)
+            {
+                if (sound == current) return;
+                sound = current;
+                try { sound.Save(soundPath); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    MessageBox.Show("効果音の設定を保存できませんでした。\n" + e.Message, "効果音");
+                }
+            }
             bool showSetup = args.Length == 0;
             bool organizer = showSetup && File.Exists("Config/organizer.flag");
             if (showSetup && File.Exists(saved)) config = saved;
@@ -34,11 +46,16 @@ static class Program
                 if (showSetup)
                 {
                     var setup = new SeatSetup(config, saved, organizer);
-                    if (setup.ShowDialog() != true) break;
+                    setup.sound.Options = sound;
+                    var start = setup.ShowDialog();
+                    Remember(setup.sound.Options);
+                    if (start != true) break;
                     config = saved;
                 }
                 var window = new GameWindow(config, seed, organizer: organizer);
+                window.Sound.Options = sound;
                 window.ShowDialog();
+                Remember(window.Sound.Options);
                 if (!window.ReturnToSetup) break;
                 showSetup = true;
                 seed = null;
@@ -57,6 +74,8 @@ static class Program
 sealed class GameWindow : Window
 {
     readonly TableSurface table = new();
+    internal TableSurface Table => table;
+    internal SoundBar Sound { get; } = new() { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 6) };
     readonly Settings settings;
     CancellationTokenSource? stop;
     bool closing;
@@ -84,11 +103,18 @@ sealed class GameWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(10, 30, 34));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = Math.Min(SystemParameters.WorkArea.Width * .94, 1460);
-        Height = Math.Min(SystemParameters.WorkArea.Height * .94, Width * table.Height / table.Width + 40);
+        Height = Math.Min(SystemParameters.WorkArea.Height * .94, Width * table.Height / table.Width + 84);
         MinWidth = 800;
         MinHeight = 520;
-        Content = new Viewbox { Child = table };
-        table.SpeedChanged = value => speed = value;
+        DockPanel.SetDock(Sound, Dock.Bottom);
+        Content = new DockPanel { Children = { Sound, new Viewbox { Child = table } } };
+        void SetSpeed(PlaySpeed value)
+        {
+            speed = value;
+            Sound.fast.Visibility = value == PlaySpeed.Fast ? Visibility.Visible : Visibility.Collapsed;
+        }
+        SetSpeed(speed);
+        table.SpeedChanged = SetSpeed;
         table.Interrupt = () =>
         {
             ReturnToSetup = true;
@@ -153,7 +179,11 @@ sealed class GameWindow : Window
             var viewer = new TableViewer(seat, (state, kind, hands) =>
             {
                 token.ThrowIfCancellationRequested();
-                Dispatcher.Invoke(() => table.Update(state, kind, hands));
+                Dispatcher.Invoke(() =>
+                {
+                    table.Update(state, kind, hands);
+                    if (kind == "discard") Sound.PlayDiscard(speed);
+                });
                 int delay = speed switch
                 {
                     PlaySpeed.Standard => kind == "discard" ? 1000 : 1500,

@@ -1,6 +1,12 @@
 # Mahjong 四人打ち麻雀
 Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
+## 打牌音
+
+「対局設定」内の「打牌音」で効果音のON・OFF、音量（0～100％）、試聴を操作できる。初期値はON・60％。対局中は画面下部で変更でき、高速時のみ自動消音する。設定画面や対局画面を閉じると変更を `Config/sound.json` に保存する。対局設定・牌譜・AI通信には含めない。
+
+標準・中速で打牌が確定したときに、自作の `Mahjong.Gui/Discard.wav`（PCM16、モノラル、44.1 kHz）を別スレッドで再生する。GUIに埋め込んでいるため音源の外部配置は不要。
+
 ## 主催者向け対局運営パッケージ
 
 [作成と検証](Packaging/README.md) ／ [運営ガイド原稿](Packaging/Organizer.html)

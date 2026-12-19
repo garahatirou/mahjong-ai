@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mahjong.Gui.Tests" />
     <Resource Include="Mahjong.ico" />
+    <EmbeddedResource Include="Discard.wav" />
     <ProjectReference Include="../Mahjong.Host/Mahjong.Host.csproj" />
     <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" ReferenceOutputAssembly="false" />
     <Resource Include="../mahjong-tiles/tiles/*.png" Link="Tiles/%(Filename)%(Extension)" />

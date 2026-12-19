@@ -1,4 +1,5 @@
 <Window x:Class="Mahjong.Gui.SeatSetup" x:ClassModifier="internal"
+        xmlns:local="clr-namespace:Mahjong.Gui"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="四人打ち麻雀　対局設定" Icon="/Mahjong.Gui;component/Mahjong.ico"
@@ -78,6 +79,10 @@
                                     <TextBlock Grid.Row="3" Text="最終結果から次の対局へ" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                     <UniformGrid Grid.Row="3" Grid.Column="1" x:Name="finalDelay" Rows="1" VerticalAlignment="Center"/>
                                 </Grid>
+                            </Border>
+                            <TextBlock Text="打牌音" Style="{StaticResource Heading}" Margin="0,10,0,12"/>
+                            <Border Style="{StaticResource Card}">
+                                <local:SoundBar x:Name="sound"/>
                             </Border>
                             <TextBlock x:Name="outputHeading" Text="牌譜" Style="{StaticResource Heading}" Margin="0,10,0,12"/>
                             <Border Style="{StaticResource Card}">

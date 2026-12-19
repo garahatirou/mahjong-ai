@@ -24,6 +24,8 @@ sealed partial class SeatSetup : Window
     public SeatSetup(string source, string destination, bool organizer = false)
     {
         InitializeComponent();
+        sound.preview.Visibility = Visibility.Visible;
+        sound.fast.Visibility = Visibility.Visible;
         original = Settings.Load(source, migrateGuiDefaults: source == destination);
         SetBaseRules(original.rules.m_league);
         this.destination = destination;

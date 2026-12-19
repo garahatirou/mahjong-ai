@@ -355,7 +355,7 @@ static class GuiTests
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000,
             ShowInTaskbar = false, ShowActivated = false
         };
-        var table = (TableSurface)((System.Windows.Controls.Viewbox)window.Content).Child;
+        var table = window.Table;
         window.ContentRendered += (_, _) =>
         {
             table.Interrupt();
@@ -365,7 +365,7 @@ static class GuiTests
         window.ShowDialog();
         Check(window.ReturnToSetup && confirmations == 2 && table.Series.Completed == 0, "interrupt returns to setup");
         var fresh = new GameWindow(config, 101);
-        var newTable = (TableSurface)((System.Windows.Controls.Viewbox)fresh.Content).Child;
+        var newTable = fresh.Table;
         Check(newTable.Series.Completed == 0 && newTable.Series.Length == 1, "new series after interruption");
         fresh.Close();
     }
@@ -386,7 +386,27 @@ static class GuiTests
     {
         string file = Path.Combine(directory, "gui.json");
         var opsFile = file + ".ops";
+        string soundPath = file + ".audio";
+        var audio = SoundOptions.Load(soundPath);
+        Check(audio == new SoundOptions(true, 60) && audio.Audible(PlaySpeed.Standard) &&
+            audio.Audible(PlaySpeed.Medium) && !audio.Audible(PlaySpeed.Fast), "sound defaults");
+        Check(!new SoundOptions(false, 80).Audible(PlaySpeed.Standard) &&
+            !new SoundOptions(true, 0).Audible(PlaySpeed.Medium), "mute");
+        var full = DiscardSound.Wave(100);
+        var half = DiscardSound.Wave(50);
+        Check(full.Length > 44 && full.AsSpan(0, 4).SequenceEqual("RIFF"u8) &&
+            full.AsSpan(36, 4).SequenceEqual("data"u8) && full.Skip(44).Any(x => x != 0) &&
+            DiscardSound.Wave(0).Skip(44).All(x => x == 0), "discard WAV");
+        for (int i = 44; i < full.Length; i += 2)
+            Check(BitConverter.ToInt16(half, i) == BitConverter.ToInt16(full, i) / 2, "PCM volume");
         var ops = new SeatSetup(Mahjong.Gui.Program.DefaultConfig, opsFile, true);
+        ops.sound.enabled.IsChecked = false;
+        ops.sound.volume.Value = 37;
+        ops.sound.Options.Save(soundPath);
+        var bar = new SoundBar { Options = SoundOptions.Load(soundPath) };
+        Check(bar.Options == new SoundOptions(false, 37), "remember mute and volume");
+        ops.sound.Options = audio;
+        RenderTab(ops, 1, "sound-settings", true);
         ops.replayDirectory.Text = "";
         Check(!ops.Save(), "organizer requires records");
         ops.replayDirectory.Text = Path.GetDirectoryName(opsFile)!;
@@ -411,11 +431,11 @@ static class GuiTests
                 foreach (var nested in Find<T>(child)) yield return nested;
             }
         }
-        static void RenderTab(SeatSetup window, int tab, string name)
+        static void RenderTab(SeatSetup window, int tab, string name, bool tall = false)
         {
             window.tabs.SelectedIndex = tab;
             var panel = (FrameworkElement)window.Content;
-            var size = new Size(944, 736);
+            var size = new Size(944, tall ? 1030 : 736);
             panel.Measure(size);
             panel.Arrange(new Rect(size));
             panel.UpdateLayout();
@@ -600,7 +620,7 @@ static class GuiTests
             .SequenceEqual(new[] { 2, 0, 1, 1 }), "reopen seat settings");
         Check(saved.play_speed == "fast" && saved.round_result_seconds == 5 && saved.final_result_seconds == 10, "speed and delays");
         var gameWindow = new GameWindow(file, 100);
-        var table = (TableSurface)((System.Windows.Controls.Viewbox)gameWindow.Content).Child;
+        var table = gameWindow.Table;
         Check(table.Speed == PlaySpeed.Fast && gameWindow.Icon != null && reopened.Icon != null, "initial speed and icons");
         gameWindow.Close();
         RenderTab(reopened, 2, "setup-before-reset");

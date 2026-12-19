@@ -44,7 +44,7 @@ static class GuiStress
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000,
             ShowInTaskbar = false, ShowActivated = false
         };
-        var table = (TableSurface)((Viewbox)window.Content).Child;
+        var table = window.Table;
         var series = table.Series;
         using var process = Process.GetCurrentProcess();
         var clock = Stopwatch.StartNew();
