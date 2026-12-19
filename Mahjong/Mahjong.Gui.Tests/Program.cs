@@ -16,6 +16,21 @@ static class GuiTests
     [STAThread]
     static void Main(string[] args)
     {
+        if (args is ["--voice"])
+        {
+            System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.ConsoleTraceListener());
+            foreach (var effect in Enum.GetValues<SoundEffect>().Where(e => JapaneseCalls.Phrase(e) != null))
+            {
+                var speech = Task.Run(() => JapaneseCalls.Find(effect)).GetAwaiter().GetResult();
+                Check(speech != null && speech.Length > 2205, "Japanese Windows voice: " + effect);
+                var mixed = JapaneseCalls.Mix(TableSounds.Wave(effect, 60), speech!, 60);
+                Check(BitConverter.ToInt32(mixed, 4) == mixed.Length - 8 &&
+                    BitConverter.ToInt32(mixed, 40) == mixed.Length - 44, "mixed WAV");
+                File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, effect + ".wav"), mixed);
+                Console.WriteLine($"{effect}: {speech!.Length} samples");
+            }
+            return;
+        }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         if (args is ["--stress", _, _] or ["--stress", _, _, "--manual"])
         {
@@ -415,7 +430,12 @@ static class GuiTests
             TableSounds.ForResult("exhaustive") == SoundEffect.DrawEnd, "result sounds");
         var ops = new SeatSetup(Mahjong.Gui.Program.DefaultConfig, opsFile, true);
         var played = new List<SoundEffect>();
-        ops.sound.Output = (effect, _) => played.Add(effect);
+        var spoken = new List<string>();
+        ops.sound.Output = (effect, _, announce) =>
+        {
+            played.Add(effect);
+            if (announce) spoken.Add(JapaneseCalls.Phrase(effect)!);
+        };
         ops.sound.Play(SoundEffect.Draw, PlaySpeed.Standard);
         ops.sound.Play(TableSounds.ForEvent("discard"), PlaySpeed.Medium);
         ops.sound.Play(SoundEffect.Chi, PlaySpeed.Fast);
@@ -428,12 +448,20 @@ static class GuiTests
             Check(ops.sound.Playback.Wait(2000), "preview playback");
         }
         Check(played.SequenceEqual(Enum.GetValues<SoundEffect>()), "all previews");
+        Check(spoken.SequenceEqual(["チー", "ポン", "カン", "リーチ", "ロン", "ツモ"]), "calls");
+        ops.sound.Play(TableSounds.ForResult("nagashi_mangan"), PlaySpeed.Standard, announce: false);
+        Check(ops.sound.Playback.Wait(2000) && spoken.Count == 6, "silent nagashi announcement");
+        ops.sound.voice.IsChecked = false;
+        ops.sound.Play(SoundEffect.Pon, PlaySpeed.Standard);
+        Check(ops.sound.Playback.Wait(2000) && spoken.Count == 6 && played.Last() == SoundEffect.Pon, "voice off");
+        File.WriteAllText(soundPath, """{"Enabled":false,"Volume":30}""");
+        Check(SoundOptions.Load(soundPath) == new SoundOptions(false, 30, true), "legacy settings");
         ops.sound.selection.SelectedIndex = 0;
         ops.sound.enabled.IsChecked = false;
         ops.sound.volume.Value = 37;
         ops.sound.Options.Save(soundPath);
         var bar = new SoundBar { Options = SoundOptions.Load(soundPath) };
-        Check(bar.Options == new SoundOptions(false, 37), "remember mute and volume");
+        Check(bar.Options == new SoundOptions(false, 37, false), "remember mute and volume");
         ops.sound.Options = audio;
         RenderTab(ops, 1, "sound-settings", true);
         ops.replayDirectory.Text = "";

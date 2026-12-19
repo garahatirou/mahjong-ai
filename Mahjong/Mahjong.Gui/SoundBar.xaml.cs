@@ -6,7 +6,7 @@ using System.Windows.Controls;
 
 namespace Mahjong.Gui;
 
-sealed record SoundOptions(bool Enabled = true, int Volume = 60)
+sealed record SoundOptions(bool Enabled = true, int Volume = 60, bool Voice = true)
 {
     public static SoundOptions Load(string path)
     {
@@ -48,20 +48,27 @@ sealed partial class SoundBar : UserControl
         InitializeComponent();
         selection.ItemsSource = choices.Select(c => c.Label).ToArray();
         selection.SelectedIndex = 0;
+        Loaded += async (_, _) =>
+        {
+            bool available = await Task.Run(() => JapaneseCalls.Find(SoundEffect.Pon) != null);
+            missing.Visibility = available ? Visibility.Collapsed : Visibility.Visible;
+            voice.IsEnabled = available;
+            if (!available) voice.Content = "発声不可";
+        };
         volume.ValueChanged += (_, _) => CancelPending();
         Unloaded += (_, _) => CancelPending();
     }
 
     public SoundOptions Options
     {
-        get => new(enabled.IsChecked == true, (int)volume.Value);
-        set { enabled.IsChecked = value.Enabled; volume.Value = value.Volume; }
+        get => new(enabled.IsChecked == true, (int)volume.Value, voice.IsChecked == true);
+        set { enabled.IsChecked = value.Enabled; volume.Value = value.Volume; voice.IsChecked = value.Voice; }
     }
 
     void Refresh(object sender, RoutedEventArgs e)
     {
         var button = (System.Windows.Controls.Primitives.ToggleButton)sender;
-        button.Content = button.IsChecked == true ? "効果音 ON" : "効果音 OFF";
+        button.Content = $"{button.Tag} {(button.IsChecked == true ? "ON" : "OFF")}";
         if (button.IsChecked != true) CancelPending();
     }
 
@@ -72,11 +79,11 @@ sealed partial class SoundBar : UserControl
     }
 
     internal Task Playback { get; private set; } = Task.CompletedTask;
-    internal Action<SoundEffect, int> Output { get; set; } = TableSounds.Play;
+    internal Action<SoundEffect, int, bool> Output { get; set; } = TableSounds.Play;
     int generation;
     public void CancelPending() => Interlocked.Increment(ref generation);
 
-    public void Play(SoundEffect? sound, PlaySpeed speed)
+    public void Play(SoundEffect? sound, PlaySpeed speed, bool announce = true)
     {
         if (sound is not SoundEffect effect || speed == PlaySpeed.Fast) return;
         var options = Options;
@@ -85,7 +92,8 @@ sealed partial class SoundBar : UserControl
         int current = generation;
         Playback = Playback.ContinueWith(_ =>
         {
-            if (Volatile.Read(ref generation) == current) Output(effect, options.Volume);
+            if (Volatile.Read(ref generation) == current)
+                Output(effect, options.Volume, options.Voice && announce && JapaneseCalls.Phrase(effect) != null);
         }, TaskScheduler.Default);
     }
 }
@@ -127,11 +135,14 @@ static class TableSounds
         return data;
     }
 
-    public static void Play(SoundEffect effect, int volume)
+    public static void Play(SoundEffect effect, int volume, bool announce)
     {
         try
         {
-            using var stream = new MemoryStream(Wave(effect, volume));
+            var wave = Wave(effect, volume);
+            if (announce && JapaneseCalls.Find(effect) is { } speech)
+                wave = JapaneseCalls.Mix(wave, speech, volume);
+            using var stream = new MemoryStream(wave);
             using var player = new SoundPlayer(stream);
             player.PlaySync();
         }

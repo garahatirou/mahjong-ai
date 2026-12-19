@@ -3,10 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Foreground="#F4F1E8" FontSize="16" FontFamily="Yu Gothic UI">
     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <ToggleButton x:Name="enabled" Content="効果音 ON" IsChecked="True" Cursor="Hand"
-                      Width="112" Height="34" Checked="Refresh" Unchecked="Refresh">
-            <ToggleButton.Template>
-                <ControlTemplate TargetType="ToggleButton">
+        <WrapPanel.Resources>
+            <ControlTemplate x:Key="SoundSwitch" TargetType="ToggleButton">
                     <Border x:Name="box" Background="#40575B" CornerRadius="7" Padding="7,4">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="White" TextElement.FontWeight="SemiBold"/>
@@ -19,11 +17,17 @@
                             <Setter TargetName="box" Property="Opacity" Value="0.85"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </ToggleButton.Template>
-        </ToggleButton>
+            </ControlTemplate>
+        </WrapPanel.Resources>
+        <ToggleButton x:Name="enabled" Tag="効果音" IsChecked="True" Cursor="Hand"
+                      Template="{StaticResource SoundSwitch}" ToolTip="音声を含むすべての音"
+                      Width="108" Height="34" Checked="Refresh" Unchecked="Refresh"/>
+        <ToggleButton x:Name="voice" Tag="発声" IsChecked="True" Cursor="Hand"
+                      Template="{StaticResource SoundSwitch}" Margin="8,0,0,0"
+                      ToolTip="チー・ポン・カン・リーチ・ロン・ツモの日本語音声"
+                      Width="98" Height="34" Checked="Refresh" Unchecked="Refresh"/>
         <TextBlock Text="音量" Margin="18,0,8,0" VerticalAlignment="Center"/>
-        <Slider x:Name="volume" Width="160" Minimum="0" Maximum="100" Value="60"
+        <Slider x:Name="volume" Width="136" Minimum="0" Maximum="100" Value="60"
                 TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                 VerticalAlignment="Center" AutomationProperties.Name="効果音の音量"/>
         <TextBlock Width="56" TextAlignment="Right" VerticalAlignment="Center"
@@ -35,6 +39,8 @@
                     IsEnabled="{Binding ElementName=enabled, Path=IsChecked}" Click="PreviewSound"/>
         </StackPanel>
         <TextBlock x:Name="fast" Text="高速時は消音" Margin="14,0,0,0" Foreground="#A8C9BC"
+                   FontSize="14" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <TextBlock x:Name="missing" Text="日本語音声が利用できません" Margin="8,0" Foreground="#EAC477"
                    FontSize="14" VerticalAlignment="Center" Visibility="Collapsed"/>
     </WrapPanel>
 </UserControl>

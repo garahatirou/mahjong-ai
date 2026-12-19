@@ -200,7 +200,8 @@ sealed class GameWindow : Window
                 Dispatcher.Invoke(() =>
                 {
                     table.Settle(data, () => next.TrySetResult());
-                    Sound.Play(TableSounds.ForResult(data.GetProperty("reason").GetString()), speed);
+                    string? reason = data.GetProperty("reason").GetString();
+                    Sound.Play(TableSounds.ForResult(reason), speed, announce: reason is "ron" or "tsumo");
                 });
                 next.Task.WaitAsync(token).GetAwaiter().GetResult();
             })
