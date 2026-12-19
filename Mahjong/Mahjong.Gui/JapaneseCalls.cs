@@ -42,7 +42,8 @@ static class JapaneseCalls
                 format.Type = 34; // SAFT44kHz16BitMono
                 output.Format = format;
                 voice.AudioOutputStream = output;
-                voice.Speak(text, 0);
+                // SAPI XML: raise the voice two semitones without changing the rate.
+                voice.Speak($"<pitch middle='2'>{text}</pitch>", 8);
                 if (output.Format.Type != 34) throw new InvalidDataException("日本語音声の形式に対応していません。");
                 byte[] data = output.GetData();
                 var samples = MemoryMarshal.Cast<byte, short>(data.AsSpan());
@@ -61,20 +62,25 @@ static class JapaneseCalls
         return result;
     }
 
-    internal static byte[] Mix(byte[] wave, short[] speech, int volume)
+    internal static byte[] VoiceWave(short[] speech, int volume)
     {
-        // Leave the initial tile impact clear. Both sources are mono PCM16 at 44.1 kHz.
-        const int offset = 2646;
-        int size = Math.Max(wave.Length, 44 + (speech.Length + offset) * 2);
-        Array.Resize(ref wave, size);
-        BitConverter.TryWriteBytes(wave.AsSpan(4), size - 8);
-        BitConverter.TryWriteBytes(wave.AsSpan(40), size - 44);
-        var samples = MemoryMarshal.Cast<byte, short>(wave.AsSpan(44));
-        for (int i = 0; i < speech.Length; i++)
-        {
-            int mixed = samples[offset + i] / 2 + speech[i] * volume / 100;
-            samples[offset + i] = (short)Math.Clamp(mixed, short.MinValue, short.MaxValue);
-        }
-        return wave;
+        const int rate = 44100;
+        int bytes = speech.Length * sizeof(short);
+        using var stream = new MemoryStream(44 + bytes);
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + bytes);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1); // PCM
+        writer.Write((short)1); // mono
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(bytes);
+        foreach (short sample in speech) writer.Write((short)(sample * volume / 100));
+        return stream.ToArray();
     }
 }

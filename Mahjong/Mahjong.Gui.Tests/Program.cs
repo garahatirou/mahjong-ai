@@ -23,10 +23,13 @@ static class GuiTests
             {
                 var speech = Task.Run(() => JapaneseCalls.Find(effect)).GetAwaiter().GetResult();
                 Check(speech != null && speech.Length > 2205, "Japanese Windows voice: " + effect);
-                var mixed = JapaneseCalls.Mix(TableSounds.Wave(effect, 60), speech!, 60);
-                Check(BitConverter.ToInt32(mixed, 4) == mixed.Length - 8 &&
-                    BitConverter.ToInt32(mixed, 40) == mixed.Length - 44, "mixed WAV");
-                File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, effect + ".wav"), mixed);
+                var wave = TableSounds.Wave(effect, 60, announce: true);
+                Check(BitConverter.ToInt32(wave, 4) == wave.Length - 8 &&
+                    BitConverter.ToInt32(wave, 40) == speech!.Length * 2 &&
+                    wave.Length == 44 + speech.Length * 2, "voice-only WAV");
+                for (int i = 0; i < speech!.Length; i++)
+                    Check(BitConverter.ToInt16(wave, 44 + 2 * i) == speech[i] * 60 / 100, "unmixed speech");
+                File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, effect + ".wav"), wave);
                 Console.WriteLine($"{effect}: {speech!.Length} samples");
             }
             return;

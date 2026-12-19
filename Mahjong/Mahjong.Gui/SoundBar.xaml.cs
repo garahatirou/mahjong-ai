@@ -121,8 +121,11 @@ static class TableSounds
         _ => null
     };
 
-    internal static byte[] Wave(SoundEffect effect, int volume)
+    internal static byte[] Wave(SoundEffect effect, int volume, bool announce = false)
     {
+        if (announce && JapaneseCalls.Find(effect) is { } speech)
+            return JapaneseCalls.VoiceWave(speech, volume);
+
         string file = effect == SoundEffect.Discard ? "Discard.wav" : $"Effects.{effect}.wav";
         using var stream = typeof(TableSounds).Assembly.GetManifestResourceStream("Mahjong.Gui." + file)
             ?? throw new InvalidDataException($"効果音がありません。{file}");
@@ -139,10 +142,7 @@ static class TableSounds
     {
         try
         {
-            var wave = Wave(effect, volume);
-            if (announce && JapaneseCalls.Find(effect) is { } speech)
-                wave = JapaneseCalls.Mix(wave, speech, volume);
-            using var stream = new MemoryStream(wave);
+            using var stream = new MemoryStream(Wave(effect, volume, announce));
             using var player = new SoundPlayer(stream);
             player.PlaySync();
         }
