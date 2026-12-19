@@ -146,6 +146,7 @@ static class GuiTests
             Render();
             Check(table.ControlsOnScreen.All(h => h.Key is "stop" or "speed"), "spectator action");
             if (watched++ != 0) return;
+            CheckHeader(state, kind, hands);
             table.Update(state with { wareme = new(true, 1, 4, "dice", [3,3], big: true) }, kind, hands);
             Render("wareme-board");
             table.Update(state, kind, hands);
@@ -363,6 +364,49 @@ static class GuiTests
         }
         Console.WriteLine($"GUI passed: {count} choices, {rounds} rounds, replay identical after header.");
         Console.WriteLine("Screens: " + string.Join(", ", pictures));
+    }
+
+    static void CheckHeader(State state, string kind, string[][]? hands)
+    {
+        var window = new GameWindow("Config/settings.json", 100);
+        var table = window.Table;
+        var sound = window.Sound;
+        var view = (System.Windows.Controls.Viewbox)window.Content;
+        var board = (FrameworkElement)view.Child;
+        table.Begin(true);
+        table.Update(state, kind, hands);
+        foreach (var speed in new[] { PlaySpeed.Standard, PlaySpeed.Fast })
+        {
+            table.Speed = speed;
+            table.SpeedChanged(speed);
+            if (speed == PlaySpeed.Fast)
+            {
+                sound.enabled.IsChecked = false;
+                sound.voice.IsChecked = false;
+                sound.volume.Value = 100;
+                table.Notify("テスト用の通知");
+            }
+            foreach (int width in new[] { 800, 1360 })
+            {
+                var size = new Size(width, width * table.Height / table.Width);
+                view.Measure(size);
+                view.Arrange(new Rect(size));
+                view.UpdateLayout();
+                var origin = sound.TranslatePoint(new Point(), board);
+                Check(origin.X >= 520 && origin.X + sound.ActualWidth < 959 &&
+                    origin.Y >= 0 && origin.Y + sound.ActualHeight <= 65, "sound controls fit header");
+                Check(table.ActualHeight == board.ActualHeight && sound.volume.ActualWidth == 110, "no bottom bar");
+                if (width != 1360) continue;
+                var bitmap = new RenderTargetBitmap(width, (int)table.Height, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(view);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file = File.Create(Path.Combine(AppContext.BaseDirectory, $"header-{speed}.png"));
+                png.Save(file);
+            }
+        }
+        Check(sound.Options == new SoundOptions(false, 100, false), "compact sound settings");
+        window.Close();
     }
 
     static void CheckInterrupt(string directory)

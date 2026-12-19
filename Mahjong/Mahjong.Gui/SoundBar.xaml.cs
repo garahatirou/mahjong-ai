@@ -51,12 +51,33 @@ sealed partial class SoundBar : UserControl
         Loaded += async (_, _) =>
         {
             bool available = await Task.Run(() => JapaneseCalls.Find(SoundEffect.Pon) != null);
-            missing.Visibility = available ? Visibility.Collapsed : Visibility.Visible;
+            missing.Visibility = available || compact ? Visibility.Collapsed : Visibility.Visible;
             voice.IsEnabled = available;
-            if (!available) voice.Content = "発声不可";
+            if (!available)
+            {
+                voice.Content = "発声不可";
+                voice.ToolTip = missing.Text;
+                ToolTipService.SetShowOnDisabled(voice, true);
+            }
         };
         volume.ValueChanged += (_, _) => CancelPending();
         Unloaded += (_, _) => CancelPending();
+    }
+
+    bool compact;
+    internal void UseCompactLayout()
+    {
+        compact = true;
+        FontSize = 15;
+        enabled.Template = (ControlTemplate)Resources["Speaker"];
+        enabled.Width = 46;
+        enabled.Height = voice.Height = 39;
+        voice.Width = 90;
+        volumeLabel.Visibility = Visibility.Collapsed;
+        volume.Width = 110;
+        volume.Margin = new Thickness(14, 0, 0, 0);
+        percent.Width = 48;
+        fast.Margin = new Thickness(10, 0, 0, 0);
     }
 
     public SoundOptions Options

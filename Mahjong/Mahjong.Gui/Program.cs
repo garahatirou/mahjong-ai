@@ -75,7 +75,7 @@ sealed class GameWindow : Window
 {
     readonly TableSurface table = new();
     internal TableSurface Table => table;
-    internal SoundBar Sound { get; } = new() { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 6) };
+    internal SoundBar Sound { get; } = new();
     readonly Settings settings;
     CancellationTokenSource? stop;
     bool closing;
@@ -103,11 +103,18 @@ sealed class GameWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(10, 30, 34));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = Math.Min(SystemParameters.WorkArea.Width * .94, 1460);
-        Height = Math.Min(SystemParameters.WorkArea.Height * .94, Width * table.Height / table.Width + 84);
+        Height = Math.Min(SystemParameters.WorkArea.Height * .94, Width * table.Height / table.Width + 40);
         MinWidth = 800;
         MinHeight = 520;
-        DockPanel.SetDock(Sound, Dock.Bottom);
-        Content = new DockPanel { Children = { Sound, new Viewbox { Child = table } } };
+        // Scale the controls with the board so they stay on the same line as the speed button.
+        Sound.UseCompactLayout();
+        Sound.HorizontalAlignment = HorizontalAlignment.Left;
+        Sound.VerticalAlignment = VerticalAlignment.Top;
+        Sound.Margin = new Thickness(540, 13, 0, 0);
+        Content = new Viewbox { Child = new Grid
+        {
+            Width = table.Width, Height = table.Height, Children = { table, Sound }
+        } };
         void SetSpeed(PlaySpeed value)
         {
             speed = value;

@@ -169,8 +169,8 @@ sealed partial class TableSurface
         else if (!finished) Text("対局を準備しています", 680, 410, 22, Cream, true, true);
         if (notice != "" && !finished)
         {
-            Box(330, 6, 605, 52, "#622C2C", 6);
-            Text("AI障害・代行中  " + notice, 346, 32, 15, max: 570);
+            Box(16, 6, 504, 52, "#622C2C", 6);
+            Text("AI障害・代行中  " + notice, 30, 32, 15, max: 476);
         }
         if (finished || result != null) Overlay();
     }

@@ -2,6 +2,28 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Foreground="#F4F1E8" FontSize="16" FontFamily="Yu Gothic UI">
+    <UserControl.Resources>
+        <ControlTemplate x:Key="Speaker" TargetType="ToggleButton">
+            <Border x:Name="box" CornerRadius="7" Background="#40575B" BorderThickness="1" BorderBrush="#547879">
+                <Canvas Width="24" Height="24">
+                    <Path Fill="#F4F1E8" Data="M1,8 H6 L12,3 V21 L6,16 H1 Z"/>
+                    <Path x:Name="waves" Stroke="#F4F1E8" StrokeThickness="2" Visibility="Collapsed"
+                          Data="M15,8 Q19,12 15,16 M18,4 Q26,12 18,20"/>
+                    <Path x:Name="mute" Stroke="#FFCD99" StrokeThickness="2" Data="M15,8 L23,16 M23,8 L15,16"/>
+                </Canvas>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="box" Property="Background" Value="#147355"/>
+                    <Setter TargetName="waves" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="mute" Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="box" Property="BorderBrush" Value="#F3CC7A"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+    </UserControl.Resources>
     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
         <WrapPanel.Resources>
             <ControlTemplate x:Key="SoundSwitch" TargetType="ToggleButton">
@@ -26,11 +48,11 @@
                       Template="{StaticResource SoundSwitch}" Margin="8,0,0,0"
                       ToolTip="チー・ポン・カン・リーチ・ロン・ツモの日本語音声"
                       Width="98" Height="34" Checked="Refresh" Unchecked="Refresh"/>
-        <TextBlock Text="音量" Margin="18,0,8,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="volumeLabel" Text="音量" Margin="18,0,8,0" VerticalAlignment="Center"/>
         <Slider x:Name="volume" Width="136" Minimum="0" Maximum="100" Value="60"
                 TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                 VerticalAlignment="Center" AutomationProperties.Name="効果音の音量"/>
-        <TextBlock Width="56" TextAlignment="Right" VerticalAlignment="Center"
+        <TextBlock x:Name="percent" Width="56" TextAlignment="Right" VerticalAlignment="Center"
                    Text="{Binding ElementName=volume, Path=Value, StringFormat={}{0:0}%}"/>
         <StackPanel Orientation="Horizontal">
             <ComboBox x:Name="selection" Width="148" Margin="16,0,8,0" Visibility="Collapsed"
