@@ -1,5 +1,8 @@
 // GUI snapshots use the same seat filtering as module requests.
-public record TableViewer(int Seat, Action<State, string, string[][]?> Show, Action<object> RoundEnd);
+public record TableViewer(int Seat, Action<State, string, string[][]?> Show, Action<object> RoundEnd)
+{
+    public Action? Drawn { get; init; }
+}
 
 public sealed class TableIO(Func<int, object, Choice?> send, Action<object> record, Func<int, bool> substitute)
 {
@@ -27,6 +30,7 @@ public sealed class TableIO(Func<int, object, Choice?> send, Action<object> reco
     public void Draw(int seat, Tile drawn, bool rinshan)
     {
         record(new { type = "draw", seat, drawn, rinshan });
+        Viewer?.Drawn?.Invoke();
         eventId++;
         for (int i = 0; i < 4; i++)
             send(i, new { type = "event", event_id = eventId, event_type = "draw",

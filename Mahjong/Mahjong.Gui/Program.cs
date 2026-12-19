@@ -111,6 +111,7 @@ sealed class GameWindow : Window
         void SetSpeed(PlaySpeed value)
         {
             speed = value;
+            if (value == PlaySpeed.Fast) Sound.CancelPending();
             Sound.fast.Visibility = value == PlaySpeed.Fast ? Visibility.Visible : Visibility.Collapsed;
         }
         SetSpeed(speed);
@@ -182,7 +183,7 @@ sealed class GameWindow : Window
                 Dispatcher.Invoke(() =>
                 {
                     table.Update(state, kind, hands);
-                    if (kind == "discard") Sound.PlayDiscard(speed);
+                    Sound.Play(TableSounds.ForEvent(kind), speed);
                 });
                 int delay = speed switch
                 {
@@ -196,9 +197,20 @@ sealed class GameWindow : Window
             {
                 var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var data = JsonSerializer.SerializeToElement(result);
-                Dispatcher.Invoke(() => table.Settle(data, () => next.TrySetResult()));
+                Dispatcher.Invoke(() =>
+                {
+                    table.Settle(data, () => next.TrySetResult());
+                    Sound.Play(TableSounds.ForResult(data.GetProperty("reason").GetString()), speed);
+                });
                 next.Task.WaitAsync(token).GetAwaiter().GetResult();
-            });
+            })
+            {
+                Drawn = () =>
+                {
+                    if (speed != PlaySpeed.Fast)
+                        Dispatcher.Invoke(() => Sound.Play(SoundEffect.Draw, speed));
+                }
+            };
             int actualSeed = seed ?? Random.Shared.Next();
             string directory = session?.Prepare() ?? replayDirectory;
             var end = await Task.Run(() => game.Play(actualSeed, directory,

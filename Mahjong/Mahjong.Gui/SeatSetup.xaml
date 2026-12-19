@@ -80,7 +80,7 @@
                                     <UniformGrid Grid.Row="3" Grid.Column="1" x:Name="finalDelay" Rows="1" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
-                            <TextBlock Text="打牌音" Style="{StaticResource Heading}" Margin="0,10,0,12"/>
+                            <TextBlock Text="効果音" Style="{StaticResource Heading}" Margin="0,10,0,12"/>
                             <Border Style="{StaticResource Card}">
                                 <local:SoundBar x:Name="sound"/>
                             </Border>

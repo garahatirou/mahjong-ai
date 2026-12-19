@@ -119,7 +119,7 @@ static class GuiTests
         const int seed = 100;
         var source = new LiveGame("Config/settings.json");
         table.Begin(true);
-        int watched = 0;
+        int watched = 0, drawsHeard = 0;
         var expected = source.Play(seed, directory, null, new TableViewer(0, (state, kind, hands) =>
         {
             Check(hands?.Length == 4 && state.players.All(p => hands[p.seat].Length == p.concealed_count), "spectator hands");
@@ -141,9 +141,11 @@ static class GuiTests
             Check(speed == PlaySpeed.Fast, "fast speed");
             Render();
             Click("speed");
-        }, _ => { }));
+        }, _ => { }) { Drawn = () => drawsHeard++ });
         Check(watched > 0, "no spectator snapshots");
         var log = ReplayLog.Load(source.ReplayPath!);
+        Check(drawsHeard > 0 && drawsHeard == log.Rows.Count(r => r.GetProperty("type").GetString() == "draw"),
+            "one draw notification per tile");
         var summaries = new List<RoundSummary>();
         var game = new LiveGame("Config/human.json") { RoundFinished = (_, r) => summaries.Add(r.Summary()) };
         int seat = game.HumanSeat!.Value;
@@ -392,14 +394,41 @@ static class GuiTests
             audio.Audible(PlaySpeed.Medium) && !audio.Audible(PlaySpeed.Fast), "sound defaults");
         Check(!new SoundOptions(false, 80).Audible(PlaySpeed.Standard) &&
             !new SoundOptions(true, 0).Audible(PlaySpeed.Medium), "mute");
-        var full = DiscardSound.Wave(100);
-        var half = DiscardSound.Wave(50);
-        Check(full.Length > 44 && full.AsSpan(0, 4).SequenceEqual("RIFF"u8) &&
-            full.AsSpan(36, 4).SequenceEqual("data"u8) && full.Skip(44).Any(x => x != 0) &&
-            DiscardSound.Wave(0).Skip(44).All(x => x == 0), "discard WAV");
-        for (int i = 44; i < full.Length; i += 2)
-            Check(BitConverter.ToInt16(half, i) == BitConverter.ToInt16(full, i) / 2, "PCM volume");
+        foreach (var effect in Enum.GetValues<SoundEffect>())
+        {
+            var full = TableSounds.Wave(effect, 100);
+            var half = TableSounds.Wave(effect, 50);
+            Check(full.Length > 44 && full.AsSpan(0, 4).SequenceEqual("RIFF"u8) &&
+                full.AsSpan(36, 4).SequenceEqual("data"u8) && full.Skip(44).Any(x => x != 0) &&
+                TableSounds.Wave(effect, 0).Skip(44).All(x => x == 0), effect + " WAV");
+            for (int i = 44; i < full.Length; i += 2)
+                Check(BitConverter.ToInt16(half, i) == BitConverter.ToInt16(full, i) / 2, "PCM volume");
+        }
+        Check(TableSounds.ForEvent("kan_declared") == null && TableSounds.ForEvent("round_start") == null &&
+            TableSounds.ForEvent("chi") == SoundEffect.Chi && TableSounds.ForEvent("pon") == SoundEffect.Pon &&
+            TableSounds.ForEvent("riichi") == SoundEffect.Riichi &&
+            new[] { "ankan", "kakan", "daiminkan" }.All(k => TableSounds.ForEvent(k) == SoundEffect.Kan),
+            "confirmed calls only");
+        Check(TableSounds.ForResult("tsumo") == SoundEffect.Tsumo && TableSounds.ForResult("ron") == SoundEffect.Ron &&
+            TableSounds.ForResult("nagashi_mangan") == SoundEffect.Tsumo &&
+            TableSounds.ForResult("triple_ron") == SoundEffect.DrawEnd &&
+            TableSounds.ForResult("exhaustive") == SoundEffect.DrawEnd, "result sounds");
         var ops = new SeatSetup(Mahjong.Gui.Program.DefaultConfig, opsFile, true);
+        var played = new List<SoundEffect>();
+        ops.sound.Output = (effect, _) => played.Add(effect);
+        ops.sound.Play(SoundEffect.Draw, PlaySpeed.Standard);
+        ops.sound.Play(TableSounds.ForEvent("discard"), PlaySpeed.Medium);
+        ops.sound.Play(SoundEffect.Chi, PlaySpeed.Fast);
+        Check(ops.sound.Playback.Wait(2000) && played.SequenceEqual([SoundEffect.Draw, SoundEffect.Discard]), "ordered audio");
+        played.Clear();
+        for (int i = 0; i < ops.sound.selection.Items.Count; i++)
+        {
+            ops.sound.selection.SelectedIndex = i;
+            Press(ops.sound.preview);
+            Check(ops.sound.Playback.Wait(2000), "preview playback");
+        }
+        Check(played.SequenceEqual(Enum.GetValues<SoundEffect>()), "all previews");
+        ops.sound.selection.SelectedIndex = 0;
         ops.sound.enabled.IsChecked = false;
         ops.sound.volume.Value = 37;
         ops.sound.Options.Save(soundPath);
