@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>はじめに ｜ Mahjong AI Kit</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ef;color:#163339;margin:0;font:16px/1.75 "Yu Gothic UI",Meiryo,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 4%}header{background:#103b3b;color:#fff8e6;border-radius:16px;padding:28px 34px;border-left:7px solid #efc677}
+strong{color:#f2ce7d;letter-spacing:.1em;font-size:14px}b.tile{display:inline-block;background:#fffdf3;color:#ad2524;font:700 28px/44px serif;text-align:center;width:34px;margin-right:13px;border-radius:6px;box-shadow:0 4px #b1a98e}
+h1{font-size:clamp(22px,4vw,36px);line-height:1.45;margin:12px 0}h2{font-size:21px;margin-top:26px}p{margin:8px 0}header a{display:inline-block;margin:12px 12px 0 0;background:#f2ce7d;color:#102e30;font-weight:bold;padding:8px 16px;border-radius:8px;text-decoration:none}
+header a+a{background:transparent;color:#fff8e6;border:1px solid #99bcb1}a{color:#006559;text-underline-offset:4px}a:hover{opacity:.8}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:14px}
+article{padding:16px 20px;background:white;border:1px solid #d1dcd6;border-top:4px solid #217467;border-radius:10px}
+h3{margin:0 0 10px;font-size:18px}small{display:block;color:#42625f}code{font:15px/1.7 Consolas,monospace;background:#e2ebe5;padding:2px 5px;overflow-wrap:anywhere}li{margin:6px 0}ol{padding-left:1.5em}li::marker{color:#136558;font-weight:bold}footer{border-top:1px solid #c2d5cf;margin-top:26px;padding-top:12px}
+</style></head>
+<body><main>
+<header><strong>MAHJONG AI KIT　／　WINDOWS x64</strong>
+<h1><b class="tile">中</b>自分のAIで、最初の半荘へ</h1>
+<p>対局アプリと付属AIは準備済みです。まずは1席を自分のAIに替えてみましょう。</p>
+<a href="Docs/AI-Guide.html">開発マニュアルを開く</a><a href="Docs/AI-Guide.html#lab">8局面で応答を練習</a></header>
+<h2>1　対局アプリを開く</h2>
+<p>ZIPをすべて展開し、このファイルの隣にある <code>App</code> フォルダーの <code>Mahjong.Gui.exe</code> をダブルクリックします。「プレイヤー設定」で東家を「外部モジュール」にし、ほかの3席は「付属AI」にします。</p>
+<h2>2　開発言語を選ぶ</h2>
+<p>編集用フォルダーを用意しています。使う言語の実行環境だけを別途ご用意ください。</p>
+<section><article><h3>Python</h3><small>Python 3.7 以降</small><p>編集　<code>MyBotPy/strategy.py</code></p><small>参照で選ぶファイル</small><code>MyBotPy/player.py</code><p>起動引数は空欄</p></article>
+<article><h3>JavaScript</h3><small>Node.js</small><p>編集　<code>MyBotJS/strategy.js</code></p><small>参照で選ぶファイル</small><code>MyBotJS/player.js</code><p>起動引数は空欄</p></article>
+<article><h3>C#</h3><small>.NET 10 SDK</small><p>編集　<code>MyBotCs/Program.cs</code></p><small>ビルド後に選ぶファイル</small><code>MyBotCs/bin/Release/net10.0/MyBotCs.exe</code><p><a href="Docs/AI-Guide.html#part2">ビルド手順と引数</a></p></article></section>
+<h2>3　接続を確認して対局する</h2>
+<ol><li>スクリプトの環境が未検出の場合は、下の「参照…」で <code>python.exe</code> または <code>node.exe</code> を指定します。</li>
+<li>「全席テスト」を押し、4席とも「正常応答（2回）」と出たら閉じます。<a href="Docs/AI-Guide.html#part7">うまく動かないとき</a></li>
+<li>「対局設定」で高速・1半荘にして「対局開始」。終了したら<a href="Docs/AI-Guide.html#part4">チーだけ見送る改造</a>に挑戦しましょう。</li></ol>
+<footer><a href="Docs/AI-Guide.html#part5">JSON通信</a>　<a href="Docs/AI-Guide.html#part6">卓上情報</a>　<a href="Docs/AI-Guide.html#part8">牌譜の再生</a><p>自作AIを共有するときは、必要なファイルと起動方法をまとめ、個人設定と牌譜は除いてください。</p></footer>
+</main></body></html>

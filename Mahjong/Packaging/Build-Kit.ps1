@@ -1,0 +1,154 @@
+#requires -Version 7.2
+[CmdletBinding()]
+param([switch]$Organizer)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
+    throw 'Build on Windows x64.'
+}
+$root = Split-Path $PSScriptRoot
+$destination = Join-Path $root 'Distribution'
+[void][IO.Directory]::CreateDirectory($destination)
+$build = Join-Path $PSScriptRoot ('obj/build-' + [guid]::NewGuid().ToString('N'))
+$kitName = if ($Organizer) { 'Mahjong-Organizer' } else { 'Mahjong-AI-Kit' }
+$kit = Join-Path $build $kitName
+$utf8 = [Text.UTF8Encoding]::new($false)
+function Write-KitText($relative, $text) {
+    $file = Join-Path $kit $relative
+    [void][IO.Directory]::CreateDirectory((Split-Path $file))
+    [IO.File]::WriteAllText($file, $text, $utf8)
+}
+function Copy-KitFile([string]$source, [string]$relative = $source) {
+    $path = Join-Path $kit $relative
+    [void][IO.Directory]::CreateDirectory((Split-Path $path))
+    Copy-Item -LiteralPath $source -Destination $path
+}
+function Publish-KitApp($project, $folder, $runtimePath) {
+    $out = Join-Path $build "publish/$project"
+    # Project references can otherwise reuse an apphost with another executable's relative path.
+    dotnet publish $project -c Release --no-self-contained -m:1 -p:UseSharedCompilation=false -p:DebugType=None "-p:AppHostRelativeDotNet=$runtimePath" --artifacts-path "$build/artifacts/$project" -o $out -v:q
+    if ($LASTEXITCODE) { throw "Publish failed: $project" }
+    foreach ($file in Get-ChildItem -LiteralPath $out -File) {
+        if ($file.Name -match '^Mahjong\.(Core|Protocol)\.dll$' -or $file.Name.StartsWith("$project.")) {
+            Copy-KitFile $file.FullName "$folder/$($file.Name)"
+        }
+    }
+}
+Push-Location $root
+try {
+    $dotnet = Split-Path (Get-Command dotnet.exe).Source
+    $version = Get-ChildItem "$dotnet/shared/Microsoft.WindowsDesktop.App" -Directory |
+        Where-Object { $_.Name -match '^10\.0\.\d+$' -and (Test-Path "$dotnet/shared/Microsoft.NETCore.App/$($_.Name)") -and (Test-Path "$dotnet/host/fxr/$($_.Name)/hostfxr.dll") } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty Name
+    if (!$version) { throw 'Matching .NET 10 Desktop, Core and hostfxr runtimes required.' }
+    [void][IO.Directory]::CreateDirectory("$kit/Replays")
+    Publish-KitApp 'Mahjong.Gui' 'App' '../Runtime'
+    Publish-KitApp 'Mahjong.Host' 'App' '../Runtime'
+    Publish-KitApp 'Mahjong.BasicAI' 'Mahjong.BasicAI/bin/Release/net10.0' '../../../../Runtime'
+
+    # Share a private runtime across all three apphosts. Do not bundle the SDK or machine settings.
+    foreach ($relative in @('LICENSE.txt','ThirdPartyNotices.txt',"host/fxr/$version/hostfxr.dll")) {
+        Copy-KitFile "$dotnet/$relative" "Runtime/$relative"
+    }
+    foreach ($framework in 'Microsoft.NETCore.App','Microsoft.WindowsDesktop.App') {
+        $relative = "shared/$framework/$version"
+        $dir = Join-Path $dotnet $relative
+        foreach ($item in Get-ChildItem -LiteralPath $dir -File -Recurse -Force) {
+            $name = [IO.Path]::GetRelativePath($dir, $item.FullName)
+            if ($name -match '^[^\\/]+\.(dll|exe|json)$|^\.version$|^[\w-]+[\\/][^\\/]+\.resources\.dll$') {
+                Copy-KitFile $item.FullName "Runtime/$relative/$name"
+            }
+        }
+    }
+    if ($Organizer) {
+        foreach ($folder in 'Players','Results') {
+            [void][IO.Directory]::CreateDirectory("$kit/$folder")
+        }
+        Copy-KitFile 'Config/basic.json'
+        Copy-KitFile 'Packaging/Organizer.html' 'Start.html'
+        Copy-KitFile 'Packaging/フォルダー構成.md' 'フォルダー構成.md'
+        foreach ($file in 'Rules.md','RuleOptionsDraft.md') { Copy-KitFile "Docs/$file" }
+        Write-KitText 'Config/organizer.flag' 'Organizer GUI'
+        $players = foreach ($i in 0..3) {
+            [ordered]@{seat=$i; module='Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe'; arguments=@('--config','Config/basic.json')}
+        }
+        Write-KitText 'Config/settings.json' ([ordered]@{mode='test';response_timeout_ms=5000;players=$players;replay_directory='Results'} | ConvertTo-Json -Depth 6)
+        Write-KitText 'VERSION.txt' "Mahjong Organizer / Windows x64 / JSON Lines v1 / riichi-options-v6 / .NET $version / $(Get-Date -Format yyyy-MM-dd)"
+    }
+    else {
+        foreach ($name in 'Mahjong.Core','Mahjong.Protocol','Mahjong.BasicAI') {
+            foreach ($src in Get-ChildItem $name -File | Where-Object Extension -In '.cs','.csproj') {
+                Copy-KitFile "$name/$($src.Name)"
+            }
+        }
+        Copy-KitFile 'Mahjong.BasicAI/Program.cs' 'MyBotCs/Program.cs'
+        Copy-KitFile 'Mahjong.BasicAI/Mahjong.BasicAI.csproj' 'MyBotCs/MyBotCs.csproj'
+        foreach ($ext in 'py','js') {
+            $source, $target = if ($ext -eq 'py') { 'Mahjong.BasicAI.Python','MyBotPy' } else { 'Mahjong.BasicAI.JS','MyBotJS' }
+            foreach ($name in 'player','strategy','mahjong') {
+                Copy-KitFile "$source/$name.$ext"
+                Copy-KitFile "$source/$name.$ext" "$target/$name.$ext"
+            }
+        }
+        foreach ($f in 'Protocol.md','Rules.md','RuleOptionsDraft.md','Examples/defense.json','Examples/practice.jsonl','Examples/expected.jsonl') {
+            Copy-KitFile "Docs/$f"
+        }
+        Copy-KitFile 'Packaging/Start.html' 'Start.html'
+        Copy-KitFile 'Packaging/Participant.md' 'README.md'
+        Copy-KitFile 'Config/basic.json'
+        Copy-KitFile 'Config/basic.json' 'Config/my-bot.json'
+        foreach ($f in 'settings','scripts') {
+            $config = Get-Content "Config/$f.json" -Raw | ConvertFrom-Json
+            if ($config.players.Count -ne 4) { throw 'Expected four AI seats.' }
+            $players = foreach ($i in 0..3) {
+                $seat = $config.players[$i]
+                if ($seat.seat -ne $i -or $seat.module -notin 'Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe','Mahjong.BasicAI.Python/player.py','Mahjong.BasicAI.JS/player.js') {
+                    throw 'Restore the stock AI settings before packaging.'
+                }
+                $argv = @()
+                if ($seat.module.EndsWith('.exe')) { $argv = @('--config','Config/basic.json') }
+                [ordered]@{ seat=$i; module=$seat.module; arguments=$argv }
+            }
+            Write-KitText "Config/$f.json" ([ordered]@{mode='test';response_timeout_ms=5000;players=$players} | ConvertTo-Json -Depth 6)
+        }
+        Write-KitText 'VERSION.txt' "Mahjong AI Kit / Windows x64 / JSON Lines v1 / riichi-options-v6 / .NET $version / $(Get-Date -Format yyyy-MM-dd)"
+        # The developer manual also ships in the source tree. Adjust paths and setup steps for the prebuilt kit.
+        foreach ($ext in 'md','html') {
+            $guide = (Get-Content "Docs/AI-Guide.$ext" -Raw).Replace("`r`n","`n")
+            $guide = $guide.Replace('Mahjong.sln','Start.html').Replace('Mahjong.Gui/bin/Release/net10.0-windows/','App/')
+            $guide = $guide.Replace('dotnet run --project Mahjong.Host -c Release --no-build -- ','.\App\Mahjong.Host.exe ')
+            $guide = $guide -replace '(?s)対局用のEXEがない場合は、.*?dotnet build Start\.html[^\n]+\n(?:```|</code></pre>)', '対局アプリと付属AIはビルド済みです。エクスプローラーから App フォルダーの Mahjong.Gui.exe を開きます。'
+            if ($ext -eq 'html') { $guide = $guide.Replace('Mahjong.Gui.exe を開きます。','Mahjong.Gui.exe を開きます。</p>') }
+            $guide = $guide -replace '付属AIを比較相手として残すため、[^\n<]+', 'キットには編集用のコピーが3言語分あります。使う言語の MyBot フォルダーを選んでください。'
+            $guide = $guide -replace '(?:```powershell|<pre>[^\n]*?>)\n?Copy-Item Mahjong\.BasicAI\.(Python|JS) MyBot\w+ -Recurse\n(?:```|</code></pre>)',''
+            $guide = $guide -replace 'New-Item -ItemType Directory MyBotCs\nCopy-Item [^\n]+\nCopy-Item [^\n]+\n',''
+            if ($guide -match 'dotnet build Start|dotnet run --project|Copy-Item Mahjong.BasicAI|New-Item -ItemType Directory') { throw "Guide adaptation failed: $ext" }
+            Write-KitText "Docs/AI-Guide.$ext" $guide
+        }
+        $scripts = (Get-Content Docs/ScriptAI.md -Raw).Split('## 混成対局と一致テスト')[0]
+        Write-KitText 'Docs/ScriptAI.md' ($scripts + (Get-Content 'Packaging/Mixed.md' -Raw))
+        $replay = (Get-Content Docs/Replay.md -Raw).Replace('ビルド後、Mahjong フォルダー','Mahjong-AI-Kit フォルダー').Replace('Mahjong.Host\bin\Debug\net10.0','App')
+        Write-KitText 'Docs/Replay.md' $replay
+    }
+
+    Push-Location $kit
+    try {
+        $expected = Get-Content "$root/Docs/Examples/expected.jsonl" | ConvertFrom-Json
+        $actual = Get-Content "$root/Docs/Examples/practice.jsonl" | & .\Mahjong.BasicAI\bin\Release\net10.0\Mahjong.BasicAI.exe --config Config/basic.json | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0 -or $actual.Count -ne 8) { throw 'Bundled AI did not answer all requests.' }
+        for ($i=0; $i -lt 8; $i++) {
+            if ($actual[$i].type -ne 'action_response' -or $actual[$i].request_id -ne $expected[$i].request_id -or $actual[$i].action_id -ne $expected[$i].action_id) {
+                throw "Unexpected response $i"
+            }
+        }
+    }
+    finally { Pop-Location }
+    $filename = "$kitName-win-x64-$(Get-Date -Format yyyyMMdd-HHmmss).zip"
+    $zip = Join-Path $destination $filename
+    [IO.Compression.ZipFile]::CreateFromDirectory($kit, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText("$zip.sha256", "$hash  $filename`n", $utf8)
+    Write-Host "$zip ($([math]::Round((Get-Item $zip).Length/1MB,1)) MiB)"
+    Write-Host "SHA256 $hash"
+}
+finally { Pop-Location }

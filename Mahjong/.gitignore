@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+/Replays/
+/Config/gui.json
+.vs/
+__pycache__/
+/Distribution/

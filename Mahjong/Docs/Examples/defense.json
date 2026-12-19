@@ -1,0 +1,12 @@
+{
+  "name": "DefenseExample",
+  "strategy": {
+    "shanten_weight": 100,
+    "effective_tiles_weight": 10,
+    "score_weight": 5,
+    "defense_weight": 12,
+    "riichi_enabled": true,
+    "call_enabled": true,
+    "kan_enabled": true
+  }
+}

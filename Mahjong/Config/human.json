@@ -1,0 +1,22 @@
+{
+  "mode": "test",
+  "response_timeout_ms": 5000,
+  "players": [
+    { "seat": 0, "module": null, "arguments": [] },
+    {
+      "seat": 1,
+      "module": "Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe",
+      "arguments": ["--config", "Config/basic.json"]
+    },
+    {
+      "seat": 2,
+      "module": "Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe",
+      "arguments": ["--config", "Config/basic.json"]
+    },
+    {
+      "seat": 3,
+      "module": "Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe",
+      "arguments": ["--config", "Config/basic.json"]
+    }
+  ]
+}

@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>麻雀AI 開発者マニュアル</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding:24px}body{margin:0;background:#f7f7f1;color:#163339;font:16px/1.85 "Yu Gothic UI",Meiryo,sans-serif}aside{background:#0e3032;color:#fff;position:fixed;width:280px;inset:0 auto 0 0;padding:32px 20px;overflow:auto}aside strong{font-size:22px;display:block;margin:0 10px 28px}.tile{display:inline-block;color:#bb3126;background:#fff9ea;border-radius:5px;padding:0 5px;margin-right:10px;border-bottom:4px solid #cbbf9c;line-height:1.45}aside a{display:block;color:#e1eee9;text-decoration:none;font-size:14px;padding:12px 8px;border-bottom:1px solid #325251}aside a:hover,aside a.active{background:#20484a;color:#ffd982;border-radius:5px}aside b,.eye{color:#f3cd7a;letter-spacing:.09em;font-weight:bold;font-size:13px;margin-right:9px}main{margin-left:280px}article{max-width:990px;padding:44px 6% 100px;margin:auto}header{background:#123d3d;color:#fff8e7;border-radius:12px;padding:26px 32px;border-left:6px solid #f0c675}h1{font-size:clamp(22px,3.2vw,36px);margin:6px 0;line-height:1.45}h2{font-size:25px;line-height:1.5;margin:52px 0 14px;padding-top:18px;border-top:2px solid #16746b}h3{font-size:19px;margin-top:28px}a{color:#01665f;text-underline-offset:3px;overflow-wrap:anywhere}li{margin:.6em 0}ol,ul{padding-left:1.6em}li::marker{font-weight:bold;color:#12786c}code{font: .92em/1.6 Consolas,monospace;overflow-wrap:anywhere;background:#e5eee9;border-radius:4px;padding:2px 4px}pre{position:relative;white-space:pre-wrap;padding:18px;background:#112e34;color:#f4f8f6;border-radius:8px}pre code{background:none;padding:0}pre:has(.copy){padding-top:42px}button,select{cursor:pointer;font:inherit}button.copy{position:absolute;top:7px;right:10px;border:1px solid #6d9993;color:#ceeade;border-radius:4px;background:transparent;padding:1px 12px;font-size:13px}.scroll{overflow-x:auto}table{border-collapse:collapse;background:white;width:100%;font-size:14px;text-align:left}th,td{padding:9px 12px;border:1px solid #ceded9}th{background:#194849;color:white;white-space:nowrap}tr:nth-child(even){background:#ecf3ef}td:first-child{font-weight:600}section{padding:24px;margin:30px 0;background:#deeee7;border-radius:10px}section h3{margin:6px 0}.eye{display:block}section .eye,summary{color:#08635b;font-weight:bold}summary{cursor:pointer}select{max-width:100%;border:1px solid #86a79f;border-radius:6px;padding:6px;background:white;color:#123d3d}label{display:inline-block;margin:4px 12px 4px 0}#raw{display:block;max-height:360px;overflow:auto}
+@media(max-width:920px){aside{position:static;width:auto;padding:16px}aside strong{margin-bottom:10px}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}aside a{padding:6px}main{margin:0}article{padding:24px 4%}section,header{padding:16px}}
+@media print{aside,button,#lab{display:none}main{margin:0}article{padding:0}h1,h2,h3{break-after:avoid}pre,tr{break-inside:avoid}header,pre,th{background:white;color:black}.scroll{overflow:visible}body,table{font-size:10pt}}
+</style></head>
+<body><aside><strong><span class="tile">中</span>Mahjong</strong><nav><a href="#part1"><b>01</b>まず1席を動かす</a><a href="#part2"><b>02</b>自分用のAIを作る</a><a href="#part3"><b>03</b>8局面で動作を確認する</a><a href="#part4"><b>04</b>チーだけを見送る</a><a href="#part5"><b>05</b>自作AIの通信と判断</a><a href="#part6"><b>06</b>卓上情報の読み方</a><a href="#part7"><b>07</b>接続できないとき</a><a href="#part8"><b>08</b>対局を振り返る</a></nav></aside>
+<main><article><header><span class="eye">DEVELOPER GUIDE　 /　 2026.12</span><h1>麻雀AI 開発者マニュアル</h1></header>
+<p>自作AIで付属AIの3席に挑戦するための手引きです。最初の目標は、<strong>ポンはするがチーはしないAI</strong> を作り、同じ局面で改造前後の違いを確かめることです。</p>
+<p>Windows 版 Mahjong ／ JSON Lines v1 ／ riichi-options-v6</p>
+<h2 id="part1">1. まず1席を動かす</h2>
+<p>この手順では、<code>Mahjong.sln</code> と <code>Config</code> があるフォルダーを <strong>Mahjong フォルダー</strong> と呼びます。PowerShell のコマンドはすべてそこから実行してください。Python・JavaScript・C# のうち、使う言語の手順だけを実行します。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>開発言語</th>
+<th>必要な環境</th>
+<th>最初に開くファイル</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>Python 3.7以降。追加パッケージ不要</td>
+<td><a href="../Mahjong.BasicAI.Python/strategy.py">strategy.py</a></td>
+</tr>
+<tr>
+<td>JavaScript</td>
+<td>Node.js。付属版は CommonJS。追加パッケージ不要</td>
+<td><a href="../Mahjong.BasicAI.JS/strategy.js">strategy.js</a></td>
+</tr>
+<tr>
+<td>C#</td>
+<td>.NET 10 SDK</td>
+<td><a href="../Mahjong.BasicAI/Program.cs">Program.cs</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>対局用のEXEがない場合は、.NET 10 SDK を用意して次を実行します。ビルド前に起動中の対局アプリを閉じてください。</p>
+<pre><button class="copy">コピー</button><code class="lang-powershell">dotnet build Mahjong.sln -c Release -m:1
+</code></pre>
+<ol>
+<li><a href="../Mahjong.Gui/bin/Release/net10.0-windows/Mahjong.Gui.exe">Mahjong.Gui.exe</a> を起動し、「プレイヤー設定」で東家を「外部モジュール」にします。残る3席は「付属AI」にします。</li>
+<li>上の「参照…」から下表の起動ファイルを選び、名前を「試作AI」にします。スクリプトを選んで環境が未検出なら、下の「参照…」で <code>python.exe</code> または <code>node.exe</code> を指定します。</li>
+<li>「接続テスト」を押します。<strong>正常応答（2回）</strong> が出たら「閉じる」を押します。設定を保存せずに繰り返せます。</li>
+<li>「対局設定」で高速・1半荘を選び、「牌譜の出力先」に既存のフォルダーを指定します。「対局開始」で設定が保存されます。初回はルールを変更せず、最終結果が出るまで確認してください。</li>
+</ol>
+<div class="scroll"><table>
+<thead><tr>
+<th>選択する起動ファイル</th>
+<th>起動引数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../Mahjong.BasicAI.Python/player.py">Mahjong.BasicAI.Python/player.py</a></td>
+<td>空欄</td>
+</tr>
+<tr>
+<td><a href="../Mahjong.BasicAI.JS/player.js">Mahjong.BasicAI.JS/player.js</a></td>
+<td>空欄</td>
+</tr>
+<tr>
+<td><a href="../Mahjong.BasicAI/bin/Release/net10.0/Mahjong.BasicAI.exe">Mahjong.BasicAI/bin/Release/net10.0/Mahjong.BasicAI.exe</a></td>
+<td>1行目に <code>--config</code>、2行目に <code>Config/basic.json</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>「参照…」には起動ファイルを指定します。思考を担当する strategy ファイルは起動ファイルから読み込まれます。引数は空白を含んでも1行に1個とし、引用符を付けません。スクリプトのパスを引数に重ねて入れる必要はありません。</p>
+<h2 id="part2">2. 自分用のAIを作る</h2>
+<p>付属AIを比較相手として残すため、次のうち1つを選んでコピーします。以下は初回用です。すでに同名のフォルダーがある場合は別名にしてください。</p>
+<h3>Python</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">Copy-Item Mahjong.BasicAI.Python MyBotPy -Recurse
+</code></pre>
+<p>編集は <code>MyBotPy/strategy.py</code>、GUIでの指定は <code>MyBotPy/player.py</code> です。通信は player、シャンテン数や有効牌の計算は mahjong が担当します。</p>
+<h3>JavaScript</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">Copy-Item Mahjong.BasicAI.JS MyBotJS -Recurse
+</code></pre>
+<p>編集は <code>MyBotJS/strategy.js</code>、GUIでの指定は <code>MyBotJS/player.js</code> です。自作する場合は <code>.mjs</code> と <code>.cjs</code> も選択できます。</p>
+<h3>C#</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">New-Item -ItemType Directory MyBotCs
+Copy-Item Mahjong.BasicAI/Program.cs MyBotCs/
+Copy-Item Mahjong.BasicAI/Mahjong.BasicAI.csproj MyBotCs/MyBotCs.csproj
+dotnet build MyBotCs/MyBotCs.csproj -c Release -m:1 -p:UseSharedCompilation=false
+</code></pre>
+<p><code>MyBotCs</code> は <code>Mahjong.Core</code>、<code>Mahjong.Protocol</code> と同じ階層に置きます。<code>MyBotCs/Program.cs</code> を変更するたびに最後のビルドを実行してください。GUIには <code>MyBotCs/bin/Release/net10.0/MyBotCs.exe</code> と、先ほどの2行の引数を指定します。実行時は出力フォルダー内のDLL・JSONも必要です。</p>
+<h3>設定だけで試す場合</h3>
+<p><a href="../Config/basic.json">Config/basic.json</a> をコピーし、コピー先だけを編集します。例として <a href="Examples/defense.json">守備の重みを上げた設定</a> は <code>defense_weight</code> を3から12に変更しています。これを試す場合は全言語とも起動引数を次の2行にします。</p>
+<pre><code class="lang-text">--config
+Docs/Examples/defense.json
+</code></pre>
+<div class="scroll"><table>
+<thead><tr>
+<th>strategy の項目</th>
+<th>付属値</th>
+<th>使い方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shanten_weight</td>
+<td>100</td>
+<td>大きいほどシャンテン数を減らすことを優先</td>
+</tr>
+<tr>
+<td>effective_tiles_weight</td>
+<td>10</td>
+<td>有効牌の未確認枚数を評価</td>
+</tr>
+<tr>
+<td>score_weight</td>
+<td>5</td>
+<td>ドラや赤五を切るときの減点に使用</td>
+</tr>
+<tr>
+<td>defense_weight</td>
+<td>3</td>
+<td>立直者の河にある牌を切るときの加点に使用</td>
+</tr>
+<tr>
+<td>riichi_enabled</td>
+<td>true</td>
+<td>立直できるときに立直候補を優先</td>
+</tr>
+<tr>
+<td>call_enabled</td>
+<td>true</td>
+<td>チー・ポン・大明槓を検討</td>
+</tr>
+<tr>
+<td>kan_enabled</td>
+<td>true</td>
+<td>暗槓・加槓・大明槓を検討。大明槓には call_enabled も必要</td>
+</tr>
+</tbody>
+</table></div>
+<p>重みは整数、スイッチは JSON の <code>true</code> または <code>false</code> で指定します。付属AIの打牌評価は次の計算です。最高点が同じなら先に並んだ候補を採用します。</p>
+<pre><code class="lang-text">評価値 = −シャンテン数 × shanten_weight
+       + 有効牌の未確認枚数 ÷ 34 × effective_tiles_weight
+       − 切る牌のドラ枚数 × score_weight × ロン時の期待倍率
+       + 立直者に対する現物の評価 × defense_weight
+</code></pre>
+<p>赤五と通常ドラは重複して数えます。現物の評価は、その牌を河に捨てた立直者ごとの支払い倍率の合計です。割れ目なしなら1人につき1です。たとえば他の条件が同じで有効牌が4枚少なくても、立直者1人の現物なら初期値で約1.82点有利になります（3 − 4 ÷ 34 × 10）。この評価は手の強さや勝率の保証ではありません。</p>
+<h2 id="part3">3. 8局面で動作を確認する</h2>
+<p><a href="Examples/practice.jsonl">練習入力</a> はシード100の実戦で席0に届いた <code>match_start</code> と8件の判断要求です。各行は独立した判断の練習用です。途中の通知は省いており、選択を変えても後続の問題は変化しません。過去のイベントを記憶するAIは実際の対局でもテストしてください。</p>
+<p>コピー直後のAIに、使う言語のコマンドで練習入力を渡します。Pythonのコマンド名が使えない場合は <code>python</code> の部分を <code>&amp; "実際のpython.exeのフルパス"</code> に置き換えます。</p>
+<h3>Pythonで確認</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">Get-Content Docs/Examples/practice.jsonl | python -u MyBotPy/player.py
+</code></pre>
+<h3>JavaScriptで確認</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">Get-Content Docs/Examples/practice.jsonl | node MyBotJS/player.js
+</code></pre>
+<h3>C#で確認</h3>
+<pre><button class="copy">コピー</button><code class="lang-powershell">Get-Content Docs/Examples/practice.jsonl | &amp; .\MyBotCs\bin\Release\net10.0\MyBotCs.exe --config Config/basic.json
+</code></pre>
+<p>8行の応答が出れば、<a href="Examples/expected.jsonl">付属AIの出力例</a> と ID を比較します。JSONのキーの順序や空白は問いません。以下は付属設定での選択例です。別の合法手を選ぶAIも対局できます。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>request_id</th>
+<th>判断すること</th>
+<th>付属AIの選択</th>
+<th>action_id</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>東1局、二索をツモ</td>
+<td>北を切る</td>
+<td>10</td>
+</tr>
+<tr>
+<td>3</td>
+<td>發が出た</td>
+<td>ポン</td>
+<td>1</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ポン直後</td>
+<td>一萬を切る</td>
+<td>4</td>
+</tr>
+<tr>
+<td>32</td>
+<td>ツモ和了できる</td>
+<td>ツモ</td>
+<td>1</td>
+</tr>
+<tr>
+<td>52</td>
+<td>五索が出た</td>
+<td>チー</td>
+<td>1</td>
+</tr>
+<tr>
+<td>316</td>
+<td>他家の立直に対して自席も聴牌</td>
+<td>一萬を切って立直</td>
+<td>13</td>
+</tr>
+<tr>
+<td>320</td>
+<td>五筒で和了できる</td>
+<td>ロン</td>
+<td>1</td>
+</tr>
+<tr>
+<td>504</td>
+<td>中が4枚そろった</td>
+<td>暗槓</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<section id="lab">
+<div class="eye">JSON LINES　 /　 応答の練習</div>
+<h3>合法手を選んで返信を作る</h3>
+<p>局面と行動を選ぶと、送信する1行を確認できます。このページ内だけの練習です。</p>
+<label>要求 <select id="req"></select></label> <label>行動 <select id="act"></select></label>
+<p id="context"></p>
+<pre><code id="response"></code></pre>
+<p aria-live="polite" id="reference"></p>
+<details><summary>受信したJSONの全項目</summary><pre><code id="raw"></code></pre></details>
+</section><h2 id="part4">4. チーだけを見送る</h2>
+<p>チーの候補を鳴きの評価対象から外します。これなら同じ捨牌にポンやロンも可能なとき、その選択肢を残せます。以下の<strong>該当する1行を置き換え</strong>、前後の字下げを合わせてください。</p>
+<h3>Pythonの変更</h3>
+<p><code>MyBotPy/strategy.py</code> の <code>choose_call</code> で、<code>if call["action"] not in</code> から始まる行を次の行に置き換えます。直後の <code>continue</code> は残します。</p>
+<pre><code class="lang-python">        if call["action"] not in ("pon", "daiminkan"):
+</code></pre>
+<h3>JavaScriptの変更</h3>
+<p><code>MyBotJS/strategy.js</code> の <code>chooseCall</code> で、<code>["chi", "pon", "daiminkan"]</code> を含む行を次の行に置き換えます。</p>
+<pre><code class="lang-javascript">        if (!["pon", "daiminkan"].includes(call.action)) continue;
+</code></pre>
+<h3>C#の変更</h3>
+<p><code>MyBotCs/Program.cs</code> の <code>ChooseCall</code> で、<code>foreach (var call in actions.Where</code> から始まる行を次の行に置き換え、再ビルドします。</p>
+<pre><code class="lang-csharp">    foreach (var call in actions.Where(a =&gt; a.action is "pon" or "daiminkan"))
+</code></pre>
+<h3>改造後の確認</h3>
+<p>3章のコマンドを再実行します。要求52の応答だけが次のように変わり、要求3では引き続きポンを選びます。</p>
+<pre><code class="lang-json">{"type":"action_response","request_id":52,"action_id":2}
+</code></pre>
+<p>要求52では候補2が <code>pass</code> です。ほかの要求では同じ番号が別の行動を指すため、IDをコードに固定しないでください。GUIの起動ファイルをコピー先に変更し、「全席テスト」から実戦へ進みます。</p>
+<h2 id="part5">5. 自作AIの通信と判断</h2>
+<p>1席につき1プロセスが1半荘を担当します。標準入力をUTF-8で1行ずつ読み、<strong>action_request のときだけ、標準出力にJSONを1行返してフラッシュ</strong>します。ホストが実際に送る行は途中で改行されません。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>受け取る type</th>
+<th>AIが行う処理</th>
+<th>返信</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>match_start</td>
+<td>自席 seat、rules、ruleset、開始点を確認</td>
+<td>なし</td>
+</tr>
+<tr>
+<td>round_start</td>
+<td>配牌を確認し、前局だけの記録を消す</td>
+<td>なし</td>
+</tr>
+<tr>
+<td>event</td>
+<td>draw、discard、riichi、meld、dora などを記録</td>
+<td>なし</td>
+</tr>
+<tr>
+<td>action_request</td>
+<td>state と legal_actions を読み、候補を1つ選ぶ</td>
+<td>1行</td>
+</tr>
+<tr>
+<td>round_end</td>
+<td>得点と局結果を記録</td>
+<td>なし</td>
+</tr>
+<tr>
+<td>match_end</td>
+<td>completed または aborted を確認して終了</td>
+<td>なし</td>
+</tr>
+</tbody>
+</table></div>
+<p>入力が終端に達した場合も終了します。接続テスト成功時は2回の応答確認後に <code>status: aborted</code>、<code>reason: 接続テスト完了</code> で終了します。</p>
+<h3>3種類のIDを区別する</h3>
+<p>練習入力の最初の判断を例にします。読みやすくするため、下の抜粋は手牌や候補の一部だけを示しています。</p>
+<pre><code class="lang-json">{
+  "type": "action_request",
+  "request_id": 1,
+  "phase": "draw",
+  "state": {
+    "self": {
+      "seat": 0,
+      "hand": [{"id":9,"code":"4z"}],
+      "drawn_tile": {"id":52,"code":"2s"}
+    }
+  },
+  "legal_actions": [
+    {"id":10,"action":"discard","tile_id":9,"tsumogiri":false}
+  ]
+}
+</code></pre>
+<p>北を切る場合は次の1行を返します。</p>
+<pre><code class="lang-json">{"type":"action_response","request_id":1,"action_id":10}
+</code></pre>
+<ul>
+<li><code>request_id</code> は受け取った要求番号をそのまま返します。他席の要求もあるので連番とは限りません。</li>
+<li><code>action_id</code> は今回選んだ <code>legal_actions</code> の要素の <code>id</code> です。毎回選び直します。</li>
+<li><code>tile_id</code> は手牌またはツモ牌にある個々の牌の識別子です。例では9番が北です。応答には候補番号10を使います。手牌の配列添字と牌IDは一致するとは限りません。</li>
+</ul>
+<h3>判断のタイミング</h3>
+<div class="scroll"><table>
+<thead><tr>
+<th>phase</th>
+<th>確認点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>draw</td>
+<td>self.hand と self.drawn_tile を合わせて検討。ツモ・立直・槓・九種九牌も候補を確認</td>
+</tr>
+<tr>
+<td>reaction</td>
+<td>state.target が他家の捨牌。ロンや鳴きを見送る場合も pass を選択して返信</td>
+</tr>
+<tr>
+<td>after_call</td>
+<td>チー・ポン直後の打牌。drawn_tile は null。食い替え制限を反映した候補から選択</td>
+</tr>
+<tr>
+<td>chankan</td>
+<td>槓の宣言に対する判断。ロンまたは pass を選択</td>
+</tr>
+</tbody>
+</table></div>
+<p>立直は <code>riichi</code> の候補が打牌を含みます。別途打牌を送る必要はありません。チーやポンは同じ牌に複数候補があり得ます。<code>tile_ids</code> を見て使用牌を確認し、成立は <code>meld</code> 通知で判断します。優先される他家の行動があると自分の申告が通らないことがあります。</p>
+<h2 id="part6">6. 卓上情報の読み方</h2>
+<p>牌コードは萬子・筒子・索子の順に <code>m</code>、<code>p</code>、<code>s</code>。赤五は <code>0m</code>、<code>0p</code>、<code>0s</code> です。字牌は <code>1z</code> から <code>7z</code> まで順に東・南・西・北・白・發・中です。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>state 内の項目</th>
+<th>判断への使い方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>round.wind / number / dealer_seat</td>
+<td>場風・局番号・親を確認。席IDは0～3で固定。親は局によって移動</td>
+</tr>
+<tr>
+<td>round.honba / riichi_sticks</td>
+<td>本場と供託の本数</td>
+</tr>
+<tr>
+<td>self.hand / drawn_tile / furiten.active</td>
+<td>自分の手牌・今回のツモ・フリテン</td>
+</tr>
+<tr>
+<td>players[].score / concealed_count</td>
+<td>各席の点数と手牌枚数</td>
+</tr>
+<tr>
+<td>players[].river / melds</td>
+<td>河と副露。river[].called が true なら副露と二重に数えない</td>
+</tr>
+<tr>
+<td>players[].riichi_pending / riichi</td>
+<td>宣言牌への応答待ちと立直成立を区別</td>
+</tr>
+<tr>
+<td>wall.live_tiles_remaining / rinshan_draws_remaining</td>
+<td>通常山の残りと嶺上ツモ可能回数</td>
+</tr>
+<tr>
+<td>dora.indicators / tiles</td>
+<td>表示牌と実際のドラ。最初の練習問題では四萬表示でドラは五萬</td>
+</tr>
+<tr>
+<td>unseen_tile_counts</td>
+<td>自分に見えていない34種の枚数。通常の五のキーに赤五も含む</td>
+</tr>
+<tr>
+<td>wareme.enabled / seat / multiplier</td>
+<td>割れ目の有無・対象席・現在の倍率</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>未確認枚数は山に残っている枚数の上限です。</strong> たとえば最初の問題では <code>unseen_tile_counts["5m"]</code> が4です。他家の手牌や王牌にある可能性もあり、4枚ともツモれるとは限りません。他家の手牌内容、牌山の順序、未公開の裏ドラは判断時に届きません。観戦画面と牌譜には非公開情報も含まれるため、対局中の判断には席別の入力を使います。</p>
+<p>ローカルルールは <code>match_start.rules</code> で確認し、最終的にホストが提示した候補から選びます。<a href="Protocol.md">通信仕様</a>にフリテン・各種槓・局結果の詳細、<a href="Rules.md">対局ルール</a>に各設定の数値と意味があります。</p>
+<h2 id="part7">7. 接続できないとき</h2>
+<p>「接続テスト」は選んだ席だけ、「全席テスト」は人間を除く各席を並行して検査します。表示時間は起動から正常な2応答までの合計です。付属設定の応答期限は各通信5秒で、要求の場合は送信と応答受信を合わせた時間です。接続テストに合格したら、鳴きや立直を含む実際の半荘でも確認します。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>症状・障害コード</th>
+<th>最初に確認すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>起動失敗 / startup</td>
+<td>ファイルの場所、Python・Node.jsの実行ファイル、EXEの付属DLL</td>
+</tr>
+<tr>
+<td>応答前に終了 / exit</td>
+<td>表示された標準エラー、構文、読み込む設定ファイル、C#版の2行の引数</td>
+</tr>
+<tr>
+<td>timeout</td>
+<td>入力待ちの重複、出力のフラッシュ、探索時間。時間切れ前に選べる合法手を用意</td>
+</tr>
+<tr>
+<td>invalid_utf8 / invalid_json</td>
+<td>UTF-8の1行JSON。起動メッセージ、空行、デバッグ表示、重複キーを除去</td>
+</tr>
+<tr>
+<td>invalid_response</td>
+<td>type は action_response。2つのIDは引用符のない整数</td>
+</tr>
+<tr>
+<td>request_mismatch</td>
+<td>通知にも返信していないか、同じ要求に2行出していないか</td>
+</tr>
+<tr>
+<td>illegal_action</td>
+<td>今回の候補の id を選んだか。牌IDや前回の候補番号を使っていないか</td>
+</tr>
+</tbody>
+</table></div>
+<p>診断出力は標準エラーに送ります。接続テストで失敗した場合、取得できた末尾の最大500文字が画面に表示されます。</p>
+<div class="scroll"><table>
+<thead><tr>
+<th>言語</th>
+<th>判断関数内で要求番号を記録する例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>ファイル先頭で <code>import sys</code> を追加し、<code>print(request["request_id"], file=sys.stderr)</code></td>
+</tr>
+<tr>
+<td>JavaScript</td>
+<td><code>console.error(request.request_id);</code></td>
+</tr>
+<tr>
+<td>C#</td>
+<td><code>Console.Error.WriteLine(request.request_id);</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>mode</code> が <code>test</code> のときは障害で対局を中断します。<code>match</code> ではホストが当該席の残りの判断を代行し、障害席が9,000点を支払い、他の3席に3,000点ずつ加算します。接続テストは実際にプログラムを起動します。信頼できるモジュールを指定してください。</p>
+<h2 id="part8">8. 対局を振り返る</h2>
+<p>GUIで「牌譜の出力先」を空欄や存在しないフォルダーにすると牌譜は残りません。以下は <code>Replays</code> に出力した場合の例です。最新ファイルが目的の対局か確認してから再生してください。</p>
+<pre><button class="copy">コピー</button><code class="lang-powershell">$log = (Get-ChildItem Replays -Filter *.jsonl | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+dotnet run --project Mahjong.Host -c Release --no-build -- --replay "$log" --summary
+</code></pre>
+<p><code>--summary</code> を <code>--step</code> に変えると、Enter で次へ、B で戻る、N で次局、Q で終了できます。牌譜には全席の手牌や設定パスが含まれます。共有時は内容を確認してください。</p>
+<p><strong>改造の効果を比べる手順</strong></p>
+<ol>
+<li>ルール・対戦相手・席・初回シードをそろえ、改造前後で同じ条件を作ります。比較用の設定は <code>Config/gui.json</code> を別名でコピーします。</li>
+<li>たとえばコピー先を <code>Config/trial.json</code> にした場合、次のコマンドでシード100の1半荘を実行できます。コンソール比較では全4席をAIにしてください。</li>
+</ol>
+<pre><button class="copy">コピー</button><code class="lang-powershell">dotnet run --project Mahjong.Host -c Release --no-build -- Config/trial.json 100
+</code></pre>
+<ol>
+<li>同じシードでも鳴きや槓でツモ順が変わります。最初に判断が分かれた局面を調べ、複数のシードと席順で平均順位・和了数・放銃数を比べてください。局面だけを固定する場合は3章の練習入力を使います。</li>
+</ol>
+<h3>対局前のチェックリスト</h3>
+<ul>
+<li>コピーした自分のAIを選び、実行環境・引数・プレイヤー名を確認した。</li>
+<li>8つの練習問題で応答の数と選択理由を確認した。</li>
+<li>全席テストに合格し、1半荘を最後までプレイできた。</li>
+<li>別のPCに移す場合は、必要なソース・設定・実行環境やDLLをそろえ、移動先でも接続テストを実行した。</li>
+</ul>
+<p><a href="ScriptAI.md">起動環境の検出と混成対局</a> ／ <a href="Protocol.md">通信フィールド</a> ／ <a href="Replay.md">牌譜の再生と検証</a> ／ <a href="../README.md">プロジェクトREADME</a></p>
+</article></main>
+<script>
+const questions=[{"request_id":1,"phase":"draw","state":{"round":{"wind":"east","number":1,"dealer_seat":0,"honba":0,"riichi_sticks":0},"turn_seat":0,"players":[{"seat":0,"score":25000,"riichi":false,"concealed_count":14,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":0,"code":"6z"},{"id":1,"code":"4p"},{"id":2,"code":"0p"},{"id":3,"code":"6p"},{"id":4,"code":"1m"},{"id":5,"code":"9m"},{"id":6,"code":"3s"},{"id":7,"code":"3p"},{"id":8,"code":"4s"},{"id":9,"code":"4z"},{"id":10,"code":"8p"},{"id":11,"code":"8s"},{"id":12,"code":"6z"}],"drawn_tile":{"id":52,"code":"2s"},"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":69,"rinshan_draws_remaining":4},"dora":{"indicators":["4m"],"tiles":["5m"]},"unseen_tile_counts":{"1m":3,"2m":4,"3m":4,"4m":3,"5m":4,"6m":4,"7m":4,"8m":4,"9m":3,"1p":4,"2p":4,"3p":3,"4p":3,"5p":3,"6p":3,"7p":4,"8p":3,"9p":4,"1s":4,"2s":3,"3s":3,"4s":3,"5s":4,"6s":4,"7s":4,"8s":3,"9s":4,"1z":4,"2z":4,"3z":4,"4z":3,"5z":4,"6z":2,"7z":4},"target":null,"pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"discard","tile_id":0,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"discard","tile_id":1,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":3,"action":"discard","tile_id":2,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":4,"action":"discard","tile_id":3,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":5,"action":"discard","tile_id":4,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":6,"action":"discard","tile_id":5,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":7,"action":"discard","tile_id":6,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":8,"action":"discard","tile_id":7,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":9,"action":"discard","tile_id":8,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":10,"action":"discard","tile_id":9,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":11,"action":"discard","tile_id":10,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":12,"action":"discard","tile_id":11,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":13,"action":"discard","tile_id":12,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":14,"action":"discard","tile_id":52,"tsumogiri":true,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":10},{"request_id":3,"phase":"reaction","state":{"round":{"wind":"east","number":1,"dealer_seat":0,"honba":0,"riichi_sticks":0},"turn_seat":1,"players":[{"seat":0,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"4z","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"6z","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":0,"code":"6z"},{"id":1,"code":"4p"},{"id":2,"code":"0p"},{"id":3,"code":"6p"},{"id":4,"code":"1m"},{"id":5,"code":"9m"},{"id":6,"code":"3s"},{"id":7,"code":"3p"},{"id":8,"code":"4s"},{"id":10,"code":"8p"},{"id":11,"code":"8s"},{"id":12,"code":"6z"},{"id":52,"code":"2s"}],"drawn_tile":null,"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":68,"rinshan_draws_remaining":4},"dora":{"indicators":["4m"],"tiles":["5m"]},"unseen_tile_counts":{"1m":3,"2m":4,"3m":4,"4m":3,"5m":4,"6m":4,"7m":4,"8m":4,"9m":3,"1p":4,"2p":4,"3p":3,"4p":3,"5p":3,"6p":3,"7p":4,"8p":3,"9p":4,"1s":4,"2s":3,"3s":3,"4s":3,"5s":4,"6s":4,"7s":4,"8s":3,"9s":4,"1z":4,"2z":4,"3z":4,"4z":3,"5z":4,"6z":1,"7z":4},"target":"6z","pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"pon","tile_id":null,"tsumogiri":false,"tile_ids":[0,12],"meld_index":null,"discard_index":0,"forbidden":["6z"]},{"id":2,"action":"pass","tile_id":null,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":1},{"request_id":4,"phase":"after_call","state":{"round":{"wind":"east","number":1,"dealer_seat":0,"honba":0,"riichi_sticks":0},"turn_seat":0,"players":[{"seat":0,"score":25000,"riichi":false,"concealed_count":11,"river":[{"code":"4z","tsumogiri":false,"riichi":false,"called":false}],"melds":[{"action":"pon","tiles":["6z","6z","6z"],"from_seat":1,"discard_index":0}],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"6z","tsumogiri":false,"riichi":false,"called":true}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":25000,"riichi":false,"concealed_count":13,"river":[],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":1,"code":"4p"},{"id":2,"code":"0p"},{"id":3,"code":"6p"},{"id":4,"code":"1m"},{"id":5,"code":"9m"},{"id":6,"code":"3s"},{"id":7,"code":"3p"},{"id":8,"code":"4s"},{"id":10,"code":"8p"},{"id":11,"code":"8s"},{"id":52,"code":"2s"}],"drawn_tile":null,"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":68,"rinshan_draws_remaining":4},"dora":{"indicators":["4m"],"tiles":["5m"]},"unseen_tile_counts":{"1m":3,"2m":4,"3m":4,"4m":3,"5m":4,"6m":4,"7m":4,"8m":4,"9m":3,"1p":4,"2p":4,"3p":3,"4p":3,"5p":3,"6p":3,"7p":4,"8p":3,"9p":4,"1s":4,"2s":3,"3s":3,"4s":3,"5s":4,"6s":4,"7s":4,"8s":3,"9s":4,"1z":4,"2z":4,"3z":4,"4z":3,"5z":4,"6z":1,"7z":4},"target":null,"pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"discard","tile_id":1,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"discard","tile_id":2,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":3,"action":"discard","tile_id":3,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":4,"action":"discard","tile_id":4,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":5,"action":"discard","tile_id":5,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":6,"action":"discard","tile_id":6,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":7,"action":"discard","tile_id":7,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":8,"action":"discard","tile_id":8,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":9,"action":"discard","tile_id":10,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":10,"action":"discard","tile_id":11,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":11,"action":"discard","tile_id":52,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":4},{"request_id":32,"phase":"draw","state":{"round":{"wind":"east","number":1,"dealer_seat":0,"honba":0,"riichi_sticks":0},"turn_seat":0,"players":[{"seat":0,"score":25000,"riichi":false,"concealed_count":11,"river":[{"code":"4z","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":false,"called":false},{"code":"9m","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"6p","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":true,"riichi":false,"called":false}],"melds":[{"action":"pon","tiles":["6z","6z","6z"],"from_seat":1,"discard_index":0}],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"6z","tsumogiri":false,"riichi":false,"called":true},{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":true,"riichi":false,"called":false},{"code":"5z","tsumogiri":true,"riichi":false,"called":false},{"code":"9m","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":25000,"riichi":false,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":false,"riichi":false,"called":false},{"code":"7s","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":1,"code":"4p"},{"id":2,"code":"0p"},{"id":6,"code":"3s"},{"id":7,"code":"3p"},{"id":8,"code":"4s"},{"id":10,"code":"8p"},{"id":52,"code":"2s"},{"id":61,"code":"8p"},{"id":65,"code":"6p"},{"id":69,"code":"4p"}],"drawn_tile":{"id":77,"code":"5p"},"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":44,"rinshan_draws_remaining":4},"dora":{"indicators":["4m"],"tiles":["5m"]},"unseen_tile_counts":{"1m":2,"2m":4,"3m":4,"4m":3,"5m":4,"6m":4,"7m":4,"8m":4,"9m":2,"1p":4,"2p":4,"3p":3,"4p":2,"5p":2,"6p":2,"7p":4,"8p":2,"9p":4,"1s":4,"2s":3,"3s":3,"4s":1,"5s":4,"6s":4,"7s":3,"8s":3,"9s":4,"1z":2,"2z":1,"3z":2,"4z":1,"5z":1,"6z":1,"7z":1},"target":null,"pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"tsumo","tile_id":null,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"discard","tile_id":1,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":3,"action":"discard","tile_id":2,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":4,"action":"discard","tile_id":6,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":5,"action":"discard","tile_id":7,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":6,"action":"discard","tile_id":8,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":7,"action":"discard","tile_id":10,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":8,"action":"discard","tile_id":52,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":9,"action":"discard","tile_id":61,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":10,"action":"discard","tile_id":65,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":11,"action":"discard","tile_id":69,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":12,"action":"discard","tile_id":77,"tsumogiri":true,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":1},{"request_id":52,"phase":"reaction","state":{"round":{"wind":"east","number":1,"dealer_seat":0,"honba":1,"riichi_sticks":0},"turn_seat":3,"players":[{"seat":0,"score":28000,"riichi":false,"concealed_count":13,"river":[{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"1s","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":24000,"riichi":false,"concealed_count":13,"river":[{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":true,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":24000,"riichi":false,"concealed_count":13,"river":[{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"7z","tsumogiri":true,"riichi":false,"called":true},{"code":"5m","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":24000,"riichi":false,"concealed_count":10,"river":[{"code":"2s","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"5s","tsumogiri":false,"riichi":false,"called":false}],"melds":[{"action":"pon","tiles":["7z","7z","7z"],"from_seat":2,"discard_index":2}],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":0,"code":"1m"},{"id":2,"code":"6s"},{"id":3,"code":"6p"},{"id":4,"code":"2m"},{"id":6,"code":"8p"},{"id":8,"code":"3s"},{"id":9,"code":"7s"},{"id":10,"code":"3m"},{"id":11,"code":"7p"},{"id":12,"code":"3s"},{"id":52,"code":"2p"},{"id":60,"code":"8m"},{"id":63,"code":"4p"}],"drawn_tile":null,"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":55,"rinshan_draws_remaining":4},"dora":{"indicators":["2s"],"tiles":["3s"]},"unseen_tile_counts":{"1m":3,"2m":3,"3m":3,"4m":4,"5m":3,"6m":4,"7m":4,"8m":3,"9m":4,"1p":4,"2p":3,"3p":4,"4p":3,"5p":4,"6p":3,"7p":3,"8p":3,"9p":3,"1s":3,"2s":2,"3s":2,"4s":3,"5s":3,"6s":3,"7s":3,"8s":4,"9s":4,"1z":1,"2z":2,"3z":4,"4z":4,"5z":1,"6z":3,"7z":1},"target":"5s","pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"chi","tile_id":null,"tsumogiri":false,"tile_ids":[2,9],"meld_index":null,"discard_index":3,"forbidden":["5s","8s"]},{"id":2,"action":"pass","tile_id":null,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":1},{"request_id":316,"phase":"draw","state":{"round":{"wind":"east","number":4,"dealer_seat":3,"honba":0,"riichi_sticks":1},"turn_seat":0,"players":[{"seat":0,"score":27600,"riichi":false,"concealed_count":14,"river":[{"code":"8p","tsumogiri":false,"riichi":false,"called":false},{"code":"3m","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"2s","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":true,"riichi":false,"called":false},{"code":"9p","tsumogiri":true,"riichi":false,"called":false},{"code":"5z","tsumogiri":true,"riichi":false,"called":false},{"code":"1p","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":23200,"riichi":true,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"6s","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":true,"riichi":false,"called":false},{"code":"3z","tsumogiri":true,"riichi":false,"called":false},{"code":"9m","tsumogiri":false,"riichi":true,"called":false},{"code":"6z","tsumogiri":true,"riichi":false,"called":false},{"code":"7s","tsumogiri":true,"riichi":false,"called":false},{"code":"1z","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":1,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":19600,"riichi":false,"concealed_count":13,"river":[{"code":"3m","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"5s","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":false,"called":false},{"code":"7s","tsumogiri":false,"riichi":false,"called":false},{"code":"7m","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":true,"riichi":false,"called":false},{"code":"5z","tsumogiri":true,"riichi":false,"called":false},{"code":"6s","tsumogiri":true,"riichi":false,"called":false},{"code":"6p","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":28600,"riichi":false,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":true,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"2m","tsumogiri":false,"riichi":false,"called":false},{"code":"7s","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":true,"riichi":false,"called":false},{"code":"1z","tsumogiri":true,"riichi":false,"called":false},{"code":"7z","tsumogiri":true,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":true,"riichi":false,"called":false},{"code":"6s","tsumogiri":true,"riichi":false,"called":false},{"code":"1p","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":1,"code":"2m"},{"id":3,"code":"4z"},{"id":6,"code":"4z"},{"id":8,"code":"8m"},{"id":10,"code":"8s"},{"id":11,"code":"3p"},{"id":12,"code":"9s"},{"id":53,"code":"2m"},{"id":57,"code":"9m"},{"id":61,"code":"7m"},{"id":81,"code":"7s"},{"id":85,"code":"1m"},{"id":101,"code":"4p"}],"drawn_tile":{"id":105,"code":"2m"},"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":16,"rinshan_draws_remaining":4},"dora":{"indicators":["7m"],"tiles":["8m"]},"unseen_tile_counts":{"1m":2,"2m":0,"3m":2,"4m":4,"5m":1,"6m":4,"7m":1,"8m":3,"9m":2,"1p":2,"2p":1,"3p":3,"4p":3,"5p":4,"6p":3,"7p":4,"8p":3,"9p":1,"1s":4,"2s":3,"3s":4,"4s":2,"5s":3,"6s":1,"7s":0,"8s":1,"9s":0,"1z":1,"2z":2,"3z":2,"4z":0,"5z":1,"6z":0,"7z":1},"target":null,"pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"discard","tile_id":1,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"discard","tile_id":3,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":3,"action":"discard","tile_id":6,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":4,"action":"discard","tile_id":8,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":5,"action":"discard","tile_id":10,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":6,"action":"discard","tile_id":11,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":7,"action":"discard","tile_id":12,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":8,"action":"discard","tile_id":53,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":9,"action":"discard","tile_id":57,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":10,"action":"discard","tile_id":61,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":11,"action":"discard","tile_id":81,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":12,"action":"discard","tile_id":85,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":13,"action":"riichi","tile_id":85,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":14,"action":"discard","tile_id":101,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":15,"action":"discard","tile_id":105,"tsumogiri":true,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":13},{"request_id":320,"phase":"reaction","state":{"round":{"wind":"east","number":4,"dealer_seat":3,"honba":0,"riichi_sticks":2},"turn_seat":2,"players":[{"seat":0,"score":26600,"riichi":true,"concealed_count":13,"river":[{"code":"8p","tsumogiri":false,"riichi":false,"called":false},{"code":"3m","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"2s","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":true,"riichi":false,"called":false},{"code":"9p","tsumogiri":true,"riichi":false,"called":false},{"code":"5z","tsumogiri":true,"riichi":false,"called":false},{"code":"1p","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":true,"called":false}],"melds":[],"riichi_level":1,"riichi_pending":false,"ippatsu":true},{"seat":1,"score":23200,"riichi":true,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"6s","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":true,"riichi":false,"called":false},{"code":"3z","tsumogiri":true,"riichi":false,"called":false},{"code":"9m","tsumogiri":false,"riichi":true,"called":false},{"code":"6z","tsumogiri":true,"riichi":false,"called":false},{"code":"7s","tsumogiri":true,"riichi":false,"called":false},{"code":"1z","tsumogiri":true,"riichi":false,"called":false},{"code":"3s","tsumogiri":true,"riichi":false,"called":false}],"melds":[],"riichi_level":1,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":19600,"riichi":false,"concealed_count":13,"river":[{"code":"3m","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"5s","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":false,"called":false},{"code":"7s","tsumogiri":false,"riichi":false,"called":false},{"code":"7m","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"4s","tsumogiri":true,"riichi":false,"called":false},{"code":"5z","tsumogiri":true,"riichi":false,"called":false},{"code":"6s","tsumogiri":true,"riichi":false,"called":false},{"code":"6p","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":true,"riichi":false,"called":false},{"code":"5p","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":28600,"riichi":false,"concealed_count":13,"river":[{"code":"7z","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":true,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"5m","tsumogiri":false,"riichi":false,"called":false},{"code":"2m","tsumogiri":false,"riichi":false,"called":false},{"code":"7s","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":true,"riichi":false,"called":false},{"code":"1z","tsumogiri":true,"riichi":false,"called":false},{"code":"7z","tsumogiri":true,"riichi":false,"called":false},{"code":"2p","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":true,"riichi":false,"called":false},{"code":"6s","tsumogiri":true,"riichi":false,"called":false},{"code":"1p","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":1,"code":"2m"},{"id":3,"code":"4z"},{"id":6,"code":"4z"},{"id":8,"code":"8m"},{"id":10,"code":"8s"},{"id":11,"code":"3p"},{"id":12,"code":"9s"},{"id":53,"code":"2m"},{"id":57,"code":"9m"},{"id":61,"code":"7m"},{"id":81,"code":"7s"},{"id":101,"code":"4p"},{"id":105,"code":"2m"}],"drawn_tile":null,"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":14,"rinshan_draws_remaining":4},"dora":{"indicators":["7m"],"tiles":["8m"]},"unseen_tile_counts":{"1m":2,"2m":0,"3m":2,"4m":4,"5m":1,"6m":4,"7m":1,"8m":3,"9m":2,"1p":2,"2p":1,"3p":3,"4p":3,"5p":3,"6p":3,"7p":4,"8p":3,"9p":1,"1s":4,"2s":3,"3s":3,"4s":2,"5s":3,"6s":1,"7s":0,"8s":1,"9s":0,"1z":1,"2z":2,"3z":2,"4z":0,"5z":1,"6z":0,"7z":1},"target":"5p","pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"ron","tile_id":null,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"pass","tile_id":null,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":1},{"request_id":504,"phase":"draw","state":{"round":{"wind":"south","number":3,"dealer_seat":2,"honba":0,"riichi_sticks":0},"turn_seat":0,"players":[{"seat":0,"score":36600,"riichi":false,"concealed_count":14,"river":[{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"3m","tsumogiri":false,"riichi":false,"called":false},{"code":"6m","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":false,"riichi":false,"called":false},{"code":"6m","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":1,"score":20000,"riichi":false,"concealed_count":13,"river":[{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"8p","tsumogiri":false,"riichi":false,"called":false},{"code":"2s","tsumogiri":false,"riichi":false,"called":false},{"code":"9s","tsumogiri":false,"riichi":false,"called":false},{"code":"6s","tsumogiri":false,"riichi":false,"called":false},{"code":"1m","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":2,"score":9600,"riichi":false,"concealed_count":13,"river":[{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"4z","tsumogiri":false,"riichi":false,"called":false},{"code":"9m","tsumogiri":false,"riichi":false,"called":false},{"code":"9p","tsumogiri":false,"riichi":false,"called":false},{"code":"8s","tsumogiri":false,"riichi":false,"called":false},{"code":"1p","tsumogiri":false,"riichi":false,"called":false},{"code":"2m","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false},{"seat":3,"score":33800,"riichi":false,"concealed_count":13,"river":[{"code":"8m","tsumogiri":false,"riichi":false,"called":false},{"code":"1z","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false},{"code":"6z","tsumogiri":false,"riichi":false,"called":false},{"code":"3z","tsumogiri":false,"riichi":false,"called":false},{"code":"5z","tsumogiri":false,"riichi":false,"called":false},{"code":"2z","tsumogiri":false,"riichi":false,"called":false}],"melds":[],"riichi_level":0,"riichi_pending":false,"ippatsu":false}],"self":{"seat":0,"hand":[{"id":1,"code":"8m"},{"id":5,"code":"6s"},{"id":6,"code":"4s"},{"id":7,"code":"4s"},{"id":9,"code":"7p"},{"id":10,"code":"8p"},{"id":12,"code":"7z"},{"id":54,"code":"3s"},{"id":58,"code":"7z"},{"id":62,"code":"7s"},{"id":66,"code":"7m"},{"id":70,"code":"9m"},{"id":74,"code":"7z"}],"drawn_tile":{"id":78,"code":"7z"},"furiten":{"discard":false,"temporary":false,"riichi":false,"active":false}},"wall":{"live_tiles_remaining":43,"rinshan_draws_remaining":4},"dora":{"indicators":["0p"],"tiles":["6p"]},"unseen_tile_counts":{"1m":3,"2m":3,"3m":3,"4m":4,"5m":4,"6m":2,"7m":3,"8m":2,"9m":2,"1p":3,"2p":4,"3p":4,"4p":4,"5p":3,"6p":4,"7p":3,"8p":2,"9p":3,"1s":4,"2s":3,"3s":3,"4s":2,"5s":4,"6s":2,"7s":3,"8s":3,"9s":2,"1z":2,"2z":1,"3z":2,"4z":3,"5z":3,"6z":2,"7z":0},"target":null,"pending_kan":null,"rinshan":false,"wareme":{"enabled":false,"seat":null,"multiplier":1,"method":"dice","dice":null,"apply_honba":false,"apply_nagashi":false,"apply_noten":false,"big":false}},"legal_actions":[{"id":1,"action":"ankan","tile_id":null,"tsumogiri":false,"tile_ids":[12,58,74,78],"meld_index":null,"discard_index":null,"forbidden":null},{"id":2,"action":"discard","tile_id":1,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":3,"action":"discard","tile_id":5,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":4,"action":"discard","tile_id":6,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":5,"action":"discard","tile_id":7,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":6,"action":"discard","tile_id":9,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":7,"action":"discard","tile_id":10,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":8,"action":"discard","tile_id":12,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":9,"action":"discard","tile_id":54,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":10,"action":"discard","tile_id":58,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":11,"action":"discard","tile_id":62,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":12,"action":"discard","tile_id":66,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":13,"action":"discard","tile_id":70,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":14,"action":"discard","tile_id":74,"tsumogiri":false,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null},{"id":15,"action":"discard","tile_id":78,"tsumogiri":true,"tile_ids":null,"meld_index":null,"discard_index":null,"forbidden":null}],"type":"action_request","example":1}];
+const el=id=>document.getElementById(id);
+const req=el('req'),act=el('act');
+const names={discard:'打牌',chi:'チー',pon:'ポン',pass:'見送り',ron:'ロン',tsumo:'ツモ',riichi:'立直',ankan:'暗槓',kakan:'加槓',daiminkan:'大明槓',kyuushu_kyuuhai:'九種九牌'};
+questions.forEach((q,i)=>req.add(new Option(q.request_id+' / '+q.phase,i)));
+function reply(){
+ const q=questions[req.value], id=Number(act.value);
+ el('response').textContent=JSON.stringify({type:'action_response',request_id:q.request_id,action_id:id});
+ el('reference').textContent=id===q.example?'付属AIと同じ選択です。':'この手も合法です。付属AIは候補 '+q.example+' を選びました。';
+}
+function show(){
+ const {example,...q}=questions[req.value],self=q.state.self;
+ const tiles=self.hand.concat(self.drawn_tile||[]);
+ const code=id=>tiles.find(t=>t.id===id).code;
+ el('context').textContent='手牌　'+self.hand.map(t=>t.code).join(' ')+(self.drawn_tile?'　ツモ '+self.drawn_tile.code:'')+(q.state.target?'　対象牌 '+q.state.target:'');
+ el('raw').textContent=JSON.stringify(q,null,2);
+ act.replaceChildren();
+ q.legal_actions.forEach(a=>act.add(new Option(a.id+'　'+names[a.action]+' '+(a.tile_id!=null?code(a.tile_id):(a.tile_ids||[]).map(code).join(' ')),a.id)));
+ reply();
+}
+req.onchange=show;act.onchange=reply;show();
+document.querySelectorAll('.copy').forEach(button=>button.onclick=async()=>{
+ const code=button.nextElementSibling;
+ try{await navigator.clipboard.writeText(code.textContent.trim());button.textContent='コピー済み'}
+ catch{const r=document.createRange();r.selectNodeContents(code);const s=getSelection();s.removeAllRanges();s.addRange(r);button.textContent='Ctrl+C でコピー'}
+ setTimeout(()=>button.textContent='コピー',2200);
+});
+const links=[...document.querySelectorAll('nav a')];
+function mark(){let active=0;links.forEach((a,i)=>{if(document.querySelector(a.hash).getBoundingClientRect().top<120)active=i});links.forEach((a,i)=>a.classList.toggle('active',i===active))}
+addEventListener('scroll',mark,{passive:true});mark();
+</script></body></html>
