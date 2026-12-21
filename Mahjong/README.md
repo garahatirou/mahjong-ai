@@ -1,6 +1,8 @@
 # Mahjong 四人打ち麻雀
 Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
+[.NET Framework 4.8 移植検証](Docs/Net48Feasibility.md) では、付属AI 4体の対局、牌譜比較、WPF描画、容量測定まで確認済み。4.8版は検証専用で、通常のビルドと配布は .NET 10 を使用する。
+
 ## Windows x64 配布版
 
 通常版の対局アプリと付属AIは .NET 10 内蔵。書き込み可能な場所に展開し、`App/Mahjong.Gui.exe` を開く。対局だけならこのEXEを空フォルダーにコピーして単独で起動できる。単独起動時は主催者モードで Config、Players、Results を自動作成する。初回起動時には一時フォルダーに実行用DLLも展開される。参加者キットの開発資料やCLIでの牌譜再生を使うときはZIP全体を展開する。
