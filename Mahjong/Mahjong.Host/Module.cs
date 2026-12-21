@@ -67,6 +67,10 @@ sealed class Module : IDisposable
     readonly Process process = new();
     readonly int timeout;
     bool started;
+#if NETFRAMEWORK
+    ModuleJob? job;
+    StreamWriter input = null!;
+#endif
     public Module(int timeoutMs) => timeout = timeoutMs;
     public void Start(SeatConfig config, bool captureErrors = false)
     {
@@ -81,15 +85,25 @@ sealed class Module : IDisposable
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = captureErrors,
+#if !NETFRAMEWORK
             StandardInputEncoding = new UTF8Encoding(false),
+#endif
+            StandardErrorEncoding = captureErrors ? new UTF8Encoding(false) : null,
             StandardOutputEncoding = new UTF8Encoding(false, true),
             CreateNoWindow = true
         };
         ScriptRuntime.Configure(info, config.runtime);
-        foreach (var arg in config.arguments ?? []) info.ArgumentList.Add(arg);
+        foreach (var arg in config.arguments ?? []) ModuleLaunch.Add(info, arg);
         process.StartInfo = info;
+#if NETFRAMEWORK
+        job = new ModuleJob();
+#endif
         started = process.Start();
         if (!started) throw new IOException("Could not start module");
+#if NETFRAMEWORK
+        job.Attach(process);
+        input = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true };
+#endif
     }
     // Keep just the tail of diagnostics, draining the pipe even for a noisy module.
     public async Task<string> ReadDiagnostics()
@@ -99,10 +113,10 @@ sealed class Module : IDisposable
         try
         {
             int n;
-            while ((n = await process.StandardError.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            while ((n = await process.StandardError.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
             {
                 tail += new string(buffer, 0, n);
-                if (tail.Length > 500) tail = tail[^500..];
+                if (tail.Length > 500) tail = tail.Substring(tail.Length - 500);
             }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { }
@@ -118,16 +132,27 @@ sealed class Module : IDisposable
         try
         {
             if (process.HasExited) throw new ModuleFailure("exit", $"Module exited ({process.ExitCode})");
+#if NETFRAMEWORK
+            deadline.Token.ThrowIfCancellationRequested();
+            input.WriteLineAsync(JsonSerializer.Serialize(message)).WaitAsync(deadline.Token).GetAwaiter().GetResult();
+            if (message is not Request request) return null;
+            var line = process.StandardOutput.ReadLineAsync().WaitAsync(deadline.Token).GetAwaiter().GetResult();
+#else
             process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(message).AsMemory(), deadline.Token)
                 .WaitAsync(deadline.Token).GetAwaiter().GetResult();
             if (message is not Request request) return null;
             var line = process.StandardOutput.ReadLineAsync(deadline.Token).AsTask()
                 .WaitAsync(deadline.Token).GetAwaiter().GetResult();
+#endif
             if (line == null) throw new ModuleFailure("exit", "Module closed stdout before replying");
             return ParseResponse(line, request);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {
+#if NETFRAMEWORK
+            // Framework stream operations do not accept cancellation tokens.
+            job?.Dispose();
+#endif
             cancellation.ThrowIfCancellationRequested();
             throw new ModuleFailure("timeout", $"Module communication timed out after {timeout} ms");
         }
@@ -180,11 +205,28 @@ sealed class Module : IDisposable
         {
             if (started && !process.WaitForExit(500))
             {
+#if NETFRAMEWORK
+                job?.Dispose();
+                if (!process.WaitForExit(200)) process.Kill();
+#else
                 process.Kill(true);
+#endif
                 process.WaitForExit(1000);
             }
         }
         catch (InvalidOperationException) { }
-        finally { process.Dispose(); }
+        finally
+        {
+#if NETFRAMEWORK
+            job?.Dispose();
+            if (started)
+            {
+                process.StandardInput.BaseStream.Dispose();
+                process.StandardOutput.Dispose();
+                if (process.StartInfo.RedirectStandardError) process.StandardError.Dispose();
+            }
+#endif
+            process.Dispose();
+        }
     }
 }

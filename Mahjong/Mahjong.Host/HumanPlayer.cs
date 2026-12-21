@@ -6,7 +6,7 @@ public sealed class HumanPlayer(int seat, TextReader input, TextWriter output, C
     static string Name(string code)
     {
         if (code[1] == 'z') return "東南西北白發中"[code[0] - '1'].ToString();
-        string rank = code[0] == '0' ? "赤5" : code[..1];
+        string rank = code[0] == '0' ? "赤5" : code.Substring(0, 1);
         return rank + "萬筒索"["mps".IndexOf(code[1])];
     }
 

@@ -34,7 +34,7 @@ static class JapaneseCalls
             voice.Voice = voices.Item(0);
             voice.Rate = 2;
             voice.AllowAudioOutputFormatChangesOnNextSet = false;
-            foreach (var effect in Enum.GetValues<SoundEffect>())
+            foreach (var effect in (SoundEffect[])Enum.GetValues(typeof(SoundEffect)))
             {
                 if (Phrase(effect) is not string text) continue;
                 dynamic output = Create("SAPI.SpMemoryStream");
@@ -51,7 +51,7 @@ static class JapaneseCalls
                 while (start < end && Math.Abs((int)samples[start]) < 96) start++;
                 while (end > start && Math.Abs((int)samples[end - 1]) < 96) end--;
                 if (start < end)
-                    result[effect] = samples[Math.Max(0, start - 441)..Math.Min(samples.Length, end + 882)].ToArray();
+                    result[effect] = samples.Slice(0, Math.Min(samples.Length, end + 882)).Slice(Math.Max(0, start - 441)).ToArray();
             }
         }
         catch (Exception ex) when (ex is COMException or InvalidDataException or InvalidCastException
@@ -68,9 +68,9 @@ static class JapaneseCalls
         int bytes = speech.Length * sizeof(short);
         using var stream = new MemoryStream(44 + bytes);
         using var writer = new BinaryWriter(stream);
-        writer.Write("RIFF"u8);
+        writer.Write("RIFF"u8.ToArray());
         writer.Write(36 + bytes);
-        writer.Write("WAVEfmt "u8);
+        writer.Write("WAVEfmt "u8.ToArray());
         writer.Write(16);
         writer.Write((short)1); // PCM
         writer.Write((short)1); // mono
@@ -78,7 +78,7 @@ static class JapaneseCalls
         writer.Write(rate * 2);
         writer.Write((short)2);
         writer.Write((short)16);
-        writer.Write("data"u8);
+        writer.Write("data"u8.ToArray());
         writer.Write(bytes);
         foreach (short sample in speech) writer.Write((short)(sample * volume / 100));
         return stream.ToArray();

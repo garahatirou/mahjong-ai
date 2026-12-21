@@ -6,7 +6,46 @@
 
 下記の開発環境で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package` を実行すると、画面出力用の検証コードを除いてビルドし、説明書とライセンスを同梱する。作成したZIPを日本語と空白を含むパスへ展開し、GUIの初期設定処理、生成された設定によるホストと付属AI 4体の半荘、牌譜再生が成功した場合に `Packages/Mahjong-Net48-Preview.zip` を更新する。Gitで管理する配布物はこのZIPのみ。試用版の操作範囲は同梱の Readme.txt を参照。
 
-## 判定
+## 第2段階　共通ソースと外部AI通信
+
+通常のビルドは .NET 10 を使用する。`MahjongNet48=true` を指定すると [共通ビルド設定](../Directory.Build.props) が4.8用の参照と互換処理を有効にする。Core、Protocol、BasicAI、Host、Gui のソースは両版で共有する。ビルド時の文字列置換は廃止した。
+
+### 外部AIの使い方
+
+1. [スクリプトAIの説明](ScriptAI.md)に従って実行環境とAIを用意する。サンプルを使う場合は各言語のフォルダーごとコピーする。
+2. 対象席を「外部モジュール」にし、EXE または .py、.js、.mjs、.cjs を選ぶ。スクリプトの実行環境は自動検出できる。席ごとの指定があればそちらを優先する。
+3. 引数は1行に1個ずつ入力する。空白を含むパスにも外側の引用符は付けない。サンプルは引数を省略すると展開先の Config/basic.json を使う。
+4. 「本番」をオフにし、「全席テスト」で応答を確認する。テストモードでは障害時に対局を中断する。本番モードでは代打と罰点の処理に移る。
+
+標準入出力は UTF-8 の JSON Lines、接続テストの診断には標準エラー末尾の500文字を使用する。4.8版は各席のプロセスを起動直後、最初のメッセージを送る前に Windows ジョブオブジェクトへ登録する。通信の時間切れや接続テスト中止時はジョブを閉じ、登録後に生成された子孫も終了させる。登録前に生成されたプロセスは対象外。外部AIは利用者の権限で実行されるため、信頼できるものだけを選ぶ。
+
+### 第2段階の確認結果
+
+| 項目 | 結果 |
+| --- | --- |
+| 4.8版ホストの異常時テスト | 起動失敗、不正応答、入出力停止、代打と罰点など47ケース合格 |
+| Pythonでの引数と診断 | 日本語、空白、空文字、タブ、引用符、末尾のバックスラッシュを照合 |
+| タイムアウトと中止 | どちらもPythonが起動した子プロセスの終了を確認 |
+| Pythonのみ、JavaScriptのみ、EXEとの混成 | シード100と101の各3構成で付属AIと設定行以外の全行が一致。順に1,698行、1,442行 |
+| 展開後のZIP | Python 1席、JavaScript 1席、付属AI 2席でシード100の1,698行が一致 |
+| 両版の比較 | 下記3シードの4,856行一致と相互再生を再確認。4.8版のGUI描画も11局、503打牌で完走 |
+
+### 通信テストと配布用ビルド
+
+PowerShell 7.2以降で `Mahjong` から順に実行する。Python 3 と Node.js を検出できる環境で行う。47ケースは .NET 10 版のテストプログラムが4.8版のホストを別プロセスで起動する。
+
+```powershell
+dotnet build Mahjong.sln -c Release -m:1
+dotnet build Mahjong.Gui -c Release -m:1 -p:MahjongNet48=true
+dotnet build Packaging/Net48/CommunicationTests.csproj -c Release -m:1 -p:MahjongNet48=true
+.\Packaging\Net48\bin\Release\net48\CommunicationTests.exe
+.\Mahjong.Tests\bin\Release\net10.0\Mahjong.Tests.exe --module-host Mahjong.Host/bin/Release/net48/Mahjong.Host.exe
+.\Packaging\Net48\Probe.ps1 -Package -External
+```
+
+`-External` を付けると、ZIP展開後の混成対局が付属AIの対局と一致することも更新条件になる。スクリプトとその実行環境はZIPに含めない。
+
+## 第1段階の判定と測定記録
 
 条件付きで移植可能。付属AI 4体の対局、牌譜の相互再生、WPFの画面描画まで確認した。追加インストール不要、単一EXE、5 MB以下という配布目標のうち、容量には見通しが立った。現行の .NET 10 版と配布手順は維持する。
 
@@ -37,15 +76,12 @@ dotnet build Mahjong.sln -c Release -m:1 -p:UseSharedCompilation=false
 .\Packaging\Net48\Probe.ps1 -Seeds 100,101,2026
 ```
 
-[検証スクリプト](../Packaging/Net48/Probe.ps1) は実行ごとに `Packaging/Net48/obj/run-*` を作り、コピーにだけソース置換と互換処理を適用する。置換は現在のソースに依存する。参加者のモジュールは使用しない。シード指定はCLI比較用で、GUI検証は100固定。
+[検証スクリプト](../Packaging/Net48/Probe.ps1) は実行ごとに `Packaging/Net48/obj/run-*` にビルド結果と検証記録をまとめる。シード指定はCLI比較用で、GUI検証は100固定。
 
 - `build.log` にビルド結果、`baseline` と `framework` に比較用牌譜を保存する。
 - `WpfProbe.txt` に実行環境と対局件数を記録する。描画結果は `setup.png`、`table.png`、`result.png`、`final.png`。
 - `size-only.zip` は容量の測定専用。検証用EXEとともに配布対象外とする。
 
-## 正式移植で優先する作業
+## 残る作業
 
-1. **外部AIとの通信を維持する。** 検証版では引数の引用処理を簡略化し、標準入力のUTF-8指定を外した。日本語、空白、引用符、末尾の区切り文字を含む引数と、Python・JavaScriptの入出力を検証する。
-2. **異常時の終了を保証する。** 待機を打ち切っても読み書き自体が残り得る。検証版の `Kill()` は子孫プロセスを終了しない。通信停止とプロセスツリーの回収を実装し、現行版で合格した異常時47ケースを4.8版でも実行する。
-3. **共通コードに互換処理を分離する。** LINQ、列挙型、範囲指定、シャッフル、設定保存、フォルダー選択を整理する。自動シード生成の連続重複と、パスの絶対指定判定が緩くなる問題を解消する。牌譜比較と全ルールの回帰試験を行う。
-4. **配布形態を検証する。** 単一EXE化後に容量を再測定し、.NET 10未導入のWindows 11で初回起動、付属AIの起動、人間の操作、音声・効果音、連続対局を確認する。外部スクリプトの実行環境は別途必要となる。
+4.8版で全ルール、人間席、音声・効果音、長時間の連続対局を検証する。単一EXE化と .NET 10 未導入の Windows 11 での起動確認は後続段階で実施する。

@@ -109,11 +109,11 @@ public static class Scoring
                 if (!honors && types.All(Tiles.IsOutside)) Limit("清老頭");
                 if (kans == 4)
                 {
-                    bool directFourthKan = context.Rules.m_league && !melds[^1].AddedKan;
-                    Limit("四槓子", directFourthKan ? melds[^1].FromSeat : null);
+                    bool directFourthKan = context.Rules.m_league && !melds[melds.Length - 1].AddedKan;
+                    Limit("四槓子", directFourthKan ? melds[melds.Length - 1].FromSeat : null);
                 }
                 if (suits == 1 && !honors && melds.Length == 0 && types.Length == 9 &&
-                    counts[types[0]] >= 3 && counts[types[^1]] >= 3) Limit("九蓮宝燈");
+                    counts[types[0]] >= 3 && counts[types[types.Length - 1]] >= 3) Limit("九蓮宝燈");
             }
 
             void CheckCommonYaku()
@@ -186,7 +186,7 @@ public static class Scoring
 
     static string? WheelName(int[] types, LocalRules local)
     {
-        if (local.range != WheelRange.Any && types[^1] - types[0] != 6) return null;
+        if (local.range != WheelRange.Any && types[types.Length - 1] - types[0] != 6) return null;
         if (local.range == WheelRange.Middle && types[0] % 9 != 1) return null;
         return (types[0] / 9) switch
         {

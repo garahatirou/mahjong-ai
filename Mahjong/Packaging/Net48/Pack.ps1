@@ -1,5 +1,5 @@
 # Invoked by Probe.ps1 -Package after a clean build.
-param([Parameter(Mandatory)][string]$BuildRoot)
+param([Parameter(Mandatory)][string]$BuildRoot, [switch]$External)
 $ErrorActionPreference = 'Stop'
 $stage = Join-Path $BuildRoot 'package'
 $bin = "$BuildRoot/Mahjong.Gui/bin/Release/net48"
@@ -40,6 +40,19 @@ try {
     if ((Get-Content $replay -Tail 1 | ConvertFrom-Json).status -ne 'completed') { throw 'Incomplete match' }
     & ./Mahjong.Host.exe --replay $replay --summary
     if ($LASTEXITCODE) { throw 'Replay failed' }
+    if ($External) {
+        $settings.players[0].module = (Resolve-Path "$PSScriptRoot/../../Mahjong.BasicAI.Python/player.py").Path
+        $settings.players[1].module = (Resolve-Path "$PSScriptRoot/../../Mahjong.BasicAI.JS/player.js").Path
+        $settings | ConvertTo-Json -Depth 30 | Set-Content Config/mixed.json
+        & ./Mahjong.Host.exe Config/mixed.json 100 --replay-dir Mixed | Out-Null
+        if ($LASTEXITCODE) { throw 'Mixed match failed' }
+        $expected = @(Get-Content $replay | Select-Object -Skip 1)
+        $actual = @(Get-Content Mixed/*.jsonl | Select-Object -Skip 1)
+        if (![Linq.Enumerable]::SequenceEqual([string[]]$expected, [string[]]$actual)) {
+            throw 'Packaged mixed replay differs from BasicAI'
+        }
+        Write-Host "Packaged Python + JavaScript + 2 EXEs matched $($actual.Count) rows"
+    }
 } finally { Pop-Location }
 $out = Join-Path $PSScriptRoot '../../Packages'
 [void][IO.Directory]::CreateDirectory($out)

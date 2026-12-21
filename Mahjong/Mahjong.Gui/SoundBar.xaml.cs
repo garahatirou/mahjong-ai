@@ -25,7 +25,7 @@ sealed record SoundOptions(bool Enabled = true, int Volume = 60, bool Voice = tr
         try
         {
             File.WriteAllText(temp, JsonSerializer.Serialize(this));
-            File.Move(temp, path, true);
+            SettingsFile.Replace(temp, path);
         }
         finally { File.Delete(temp); }
     }

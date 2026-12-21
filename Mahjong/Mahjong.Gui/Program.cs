@@ -12,13 +12,19 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+#if FRAMEWORK_PROBE
+        if (args is ["--probe"]) return WpfProbe.Run();
+#endif
+#if NETFRAMEWORK
+        bool portable = true;
+#else
         // The portable package shares one runtime, but still starts a separate process for each AI.
         if (args is ["--basic-ai" or "--host", ..])
         {
             var entry = args[0] == "--basic-ai" ? System.Reflection.Assembly.Load("Mahjong.BasicAI") : typeof(LiveGame).Assembly;
             try
             {
-                entry.EntryPoint!.Invoke(null, [args[1..]]);
+                entry.EntryPoint!.Invoke(null, [args.Skip(1).ToArray()]);
                 return Environment.ExitCode;
             }
             catch (System.Reflection.TargetInvocationException e)
@@ -28,6 +34,7 @@ static class Program
             }
         }
         bool portable = AppContext.TryGetSwitch("Mahjong.Portable", out bool value) && value;
+#endif
         if (portable && (args.Length == 0 || args is ["--prepare"]))
         {
             try
@@ -128,7 +135,7 @@ sealed class GameWindow : Window
     {
         settings = Settings.Load(config);
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Mahjong.Gui;component/Mahjong.ico"));
-        table.Speed = speed = Enum.Parse<PlaySpeed>(settings.play_speed, true);
+        table.Speed = speed = (PlaySpeed)Enum.Parse(typeof(PlaySpeed), settings.play_speed, true);
         replayDirectory = settings.replay_directory;
         table.Series = new Series(settings.series_length);
         table.RoundResultSeconds = settings.round_result_seconds;
@@ -241,11 +248,11 @@ sealed class GameWindow : Window
                 token.ThrowIfCancellationRequested();
             }, result =>
             {
-                var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var next = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var data = JsonSerializer.SerializeToElement(result);
                 Dispatcher.Invoke(() =>
                 {
-                    table.Settle(data, () => next.TrySetResult());
+                    table.Settle(data, () => next.TrySetResult(true));
                     string? reason = data.GetProperty("reason").GetString();
                     Sound.Play(TableSounds.ForResult(reason), speed, announce: reason is "ron" or "tsumo");
                 });
@@ -258,7 +265,7 @@ sealed class GameWindow : Window
                         Dispatcher.Invoke(() => Sound.Play(SoundEffect.Draw, speed));
                 }
             };
-            int actualSeed = seed ?? Random.Shared.Next();
+            int actualSeed = seed ?? MatchSeed.Next();
             string directory = session?.Prepare() ?? replayDirectory;
             var end = await Task.Run(() => game.Play(actualSeed, directory,
                 game.HumanSeat == null ? null : Ask, viewer, optionalReplay: session == null));

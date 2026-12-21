@@ -3,7 +3,7 @@ using System.Text.Json;
 Console.OutputEncoding = new UTF8Encoding(false);
 if (args.FirstOrDefault() == "--replay")
 {
-    Environment.ExitCode = ReplayCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
+    Environment.ExitCode = ReplayCommand.Run(args.Skip(1).ToArray(), Console.In, Console.Out, Console.Error);
     return;
 }
 LiveGame session;
@@ -22,7 +22,7 @@ catch (Exception ex) when (ex is InvalidDataException or JsonException or IOExce
     Environment.ExitCode = 2;
     return;
 }
-int seed = args.Length > 1 ? int.Parse(args[1]) : Random.Shared.Next();
+int seed = args.Length > 1 ? int.Parse(args[1]) : MatchSeed.Next();
 string replayDir = args is [_, _, "--replay-dir", var directory] ? directory : "Replays";
 var humanSeat = session.HumanSeat;
 var human = humanSeat is int seat ? new HumanPlayer(seat, Console.In, Console.Out, session.CountedMode) : null;

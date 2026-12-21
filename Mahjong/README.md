@@ -3,7 +3,7 @@ Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
 ## Windows 11 向け軽量試用版
 
-[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を新しいフォルダーにすべて展開し、`Mahjong.Gui.exe` を開く。付属AI 4席の動作確認用。依存DLLとほかのEXEも同じフォルダーに残す。外部AIの利用や本番運営には下記の .NET 10 版を使用する。[検証内容とZIPの再作成手順](Docs/Net48Feasibility.md)
+[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を新しいフォルダーにすべて展開し、`Mahjong.Gui.exe` を開く。依存DLLとほかのEXEも同じフォルダーに残す。第2段階で付属AIと外部AI（EXE、Python、JavaScript）の混成対局に対応した。スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。本番運営には下記の .NET 10 版を推奨する。[検証内容とZIPの再作成手順](Docs/Net48Feasibility.md)
 
 ## Windows x64 配布版
 

@@ -134,7 +134,7 @@ internal sealed class ReplayView(string? mode)
                 hands = row.GetProperty("hands").Deserialize<List<Tile>[]>()!;
                 indicators.Clear();
                 indicators.Add(row.GetProperty("wall")[130].GetString()!);
-                Array.Clear(choices);
+                Array.Clear(choices, 0, choices.Length);
                 foreach (var river in rivers) river.Clear();
                 foreach (var sets in melds) sets.Clear();
                 Add(mode == "--step" ? "配牌" : $"\n{title}  {ScoreLine()}  表示牌 {indicators[0]} → ドラ {Tiles.Dora(indicators[0])}\n{Board()}",
@@ -195,7 +195,7 @@ internal sealed class ReplayView(string? mode)
         {
             remaining--;
             indicators.Add(payload.GetProperty("indicator").GetString()!);
-            Add($"槓ドラ表示 {indicators[^1]} → {Tiles.Dora(indicators[^1])}");
+            Add($"槓ドラ表示 {indicators[indicators.Count - 1]} → {Tiles.Dora(indicators[indicators.Count - 1])}");
             return;
         }
         int seat = payload.GetProperty("seat").GetInt32();

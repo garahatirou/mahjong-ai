@@ -15,11 +15,11 @@ public static class ScriptRuntime
         foreach (var item in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
         {
             string dir = item.Trim().Trim('"');
-            if (!Path.IsPathFullyQualified(dir)) continue;
+            if (!ModuleLaunch.Absolute(dir)) continue;
             foreach (var name in names)
             {
                 // WindowsApps can contain a Store shortcut instead of a Python interpreter.
-                if (python && name != "py.exe" && Path.GetFileName(Path.TrimEndingDirectorySeparator(dir))
+                if (python && name != "py.exe" && Path.GetFileName(dir.TrimEnd('\\', '/'))
                     .Equals("WindowsApps", StringComparison.OrdinalIgnoreCase)) continue;
                 yield return Path.Combine(dir, name);
             }
@@ -51,10 +51,10 @@ public static class ScriptRuntime
         if (language == "Python 3")
         {
             if (Path.GetFileName(exe).Equals("py.exe", StringComparison.OrdinalIgnoreCase))
-                info.ArgumentList.Add("-3");
-            info.ArgumentList.Add("-u");
+                ModuleLaunch.Add(info, "-3");
+            ModuleLaunch.Add(info, "-u");
             info.Environment["PYTHONIOENCODING"] = "utf-8";
         }
-        info.ArgumentList.Add(script);
+        ModuleLaunch.Add(info, script);
     }
 }

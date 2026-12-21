@@ -5,7 +5,13 @@ namespace Mahjong.Gui;
 
 static class PortableSetup
 {
+#if NETFRAMEWORK
+    public static readonly string[] Arguments = ["--config", "Config/basic.json"];
+    static string PlayerExe => "Mahjong.BasicAI.exe";
+#else
     public static readonly string[] Arguments = ["--basic-ai", "--config", "Config/basic.json"];
+    static string PlayerExe => Path.GetFileName(Environment.ProcessPath!);
+#endif
     public static string Module { get; private set; } = "App/Mahjong.Gui.exe";
 
     public static void Prepare()
@@ -15,13 +21,13 @@ static class PortableSetup
             File.Exists(Path.Combine(folder.Parent.FullName, "Config", "portable.flag")))
         {
             Directory.SetCurrentDirectory(folder.Parent.FullName);
-            Module = "App/" + Path.GetFileName(Environment.ProcessPath!);
+            Module = "App/" + PlayerExe;
             return;
         }
 
         // A standalone copy starts as an organizer. Never replace saved settings.
         Directory.SetCurrentDirectory(folder.FullName);
-        Module = Path.GetFileName(Environment.ProcessPath!);
+        Module = PlayerExe;
         Directory.CreateDirectory("Config");
         Directory.CreateDirectory("Players");
         Directory.CreateDirectory("Results");

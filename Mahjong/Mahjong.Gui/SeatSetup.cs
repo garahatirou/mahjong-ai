@@ -10,7 +10,11 @@ namespace Mahjong.Gui;
 sealed partial class SeatSetup : Window
 {
     const string LengthError = "連続対局数は1以上の整数を指定してください。";
+#if NETFRAMEWORK
+    const string Bundled = "Mahjong.BasicAI/bin/{configuration}/net48/Mahjong.BasicAI.exe";
+#else
     const string Bundled = "Mahjong.BasicAI/bin/{configuration}/net10.0/Mahjong.BasicAI.exe";
+#endif
     static readonly string[] BasicArgs = ["--config", "Config/basic.json"];
     readonly Settings original;
     readonly CheckBox redFives, openTanyao, ippatsu, nagashiMangan, kiriageMangan;
@@ -154,8 +158,13 @@ sealed partial class SeatSetup : Window
 
     void BrowseFolder(object sender, RoutedEventArgs e)
     {
+#if NETFRAMEWORK
+        using var picker = new System.Windows.Forms.FolderBrowserDialog { Description = "牌譜の出力先" };
+        if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK) replayDirectory.Text = picker.SelectedPath;
+#else
         var picker = new OpenFolderDialog { Title = "牌譜の出力先" };
         if (picker.ShowDialog(this) == true) replayDirectory.Text = picker.FolderName;
+#endif
     }
 
     void AddSeat(SeatConfig player)
@@ -278,7 +287,7 @@ sealed partial class SeatSetup : Window
                     exe != null && !Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"{seatLabel}{language} の実行ファイルを指定してください。");
             }
-            return new SeatConfig(player.seat, module, args.Text.Length == 0 ? [] : args.Text.ReplaceLineEndings("\n").Split('\n'), display, exe);
+            return new SeatConfig(player.seat, module, args.Text.Length == 0 ? [] : args.Text.Replace("\r\n","\n").Replace("\r","\n").Split('\n'), display, exe);
         });
     }
 
@@ -335,7 +344,7 @@ sealed partial class SeatSetup : Window
             {
                 File.WriteAllText(temp, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
                 Settings.Load(temp);
-                File.Move(temp, destination, true);
+                SettingsFile.Replace(temp, destination);
             }
             finally { File.Delete(temp); }
             return true;

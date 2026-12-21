@@ -19,12 +19,12 @@ internal readonly record struct Block(int Tile, bool Sequence, bool Open = false
 
     public static Block Parse(Meld meld)
     {
-        var tiles = meld.Tiles.Select(Tiles.Index).Order().ToArray();
+        var tiles = meld.Tiles.Select(Tiles.Index).OrderBy(x => x).ToArray();
         bool open = meld.FromSeat.HasValue;
         if (tiles.Length == 3 && open && tiles[0] < 27 && tiles[0] % 9 <= 6 &&
             tiles[1] == tiles[0] + 1 && tiles[2] == tiles[0] + 2)
             return new Block(tiles[0], true, true);
-        if ((tiles.Length == 4 || tiles.Length == 3 && open) && tiles[0] == tiles[^1])
+        if ((tiles.Length == 4 || tiles.Length == 3 && open) && tiles[0] == tiles[tiles.Length - 1])
             return new Block(tiles[0], false, open, tiles.Length == 4);
         throw new ArgumentException("Invalid fixed meld");
     }

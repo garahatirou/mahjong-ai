@@ -1,5 +1,6 @@
 public sealed record RuleOptions
 {
+    static bool Defined<T>(T value) where T : struct, Enum => Enum.IsDefined(typeof(T), value);
     public static RuleOptions Default { get; } = new();
     public static RuleOptions Legacy { get; } = new()
     {
@@ -25,22 +26,22 @@ public sealed record RuleOptions
 
     public void Validate()
     {
-        if (wareme == null || !Enum.IsDefined(wareme.mode) || !Enum.IsDefined(wareme.method) || wareme.seat is < 0 or > 3)
+        if (wareme == null || !Defined(wareme.mode) || !Defined(wareme.method) || wareme.seat is < 0 or > 3)
             throw new InvalidDataException("割れ目の種類・決定方法・席番号が不正です。");
-        if (local == null || !Enum.IsDefined(local.renhou) || !Enum.IsDefined(local.range) || !Enum.IsDefined(local.value))
+        if (local == null || !Defined(local.renhou) || !Defined(local.range) || !Defined(local.value))
             throw new InvalidDataException("ローカル役の設定が不正です。");
-        if (!Enum.IsDefined(counted_yakuman) || double_wind_pair_fu is not (2 or 4))
+        if (!Defined(counted_yakuman) || double_wind_pair_fu is not (2 or 4))
             throw new InvalidDataException("数え役満は0～3、連風牌の雀頭は2符か4符を指定してください。");
         if (ron == null || bust == null || draws == null ||
-            !Enum.IsDefined(ron.mode) || !Enum.IsDefined(ron.honba) || ron.honba == Split.None ||
-            !Enum.IsDefined(ron.triple_honba) || !Enum.IsDefined(bust.limit) || !Enum.IsDefined(bust.minimum) ||
+            !Defined(ron.mode) || !Defined(ron.honba) || ron.honba == Split.None ||
+            !Defined(ron.triple_honba) || !Defined(bust.limit) || !Defined(bust.minimum) ||
             bust.limit != BustLimit.Off && bust.minimum == Minimum.Free ||
-            !Enum.IsDefined(bust.ron_split) || !Enum.IsDefined(bust.nagashi_split) ||
+            !Defined(bust.ron_split) || !Defined(bust.nagashi_split) ||
             bust.award is < 0 or > 999.9m || decimal.Round(bust.award, 1) != bust.award ||
-            !Enum.IsDefined(draws.nine) || draws.threshold is < 9 or > 11 ||
-            !Enum.IsDefined(draws.first) || !Enum.IsDefined(draws.kans) || !Enum.IsDefined(draws.timing) ||
+            !Defined(draws.nine) || draws.threshold is < 9 or > 11 ||
+            !Defined(draws.first) || !Defined(draws.kans) || !Defined(draws.timing) ||
             new[] { draws.terminals, draws.discards, draws.riichi, draws.kan }.Any(p =>
-                p == null || !Enum.IsDefined(p.dealer) || !Enum.IsDefined(p.honba)))
+                p == null || !Defined(p.dealer) || !Defined(p.honba)))
             throw new InvalidDataException("複数ロン・トビ終了・途中流局の設定が不正です。");
     }
 }

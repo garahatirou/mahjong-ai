@@ -7,14 +7,15 @@ namespace System
     }
 }
 
-internal static class FrameworkProbe
+internal static class FrameworkCompatibility
 {
     public static T MaxBy<T,K>(this IEnumerable<T> items, Func<T,K> score)
         => items.OrderByDescending(score).First();
     public static IEnumerable<T> DistinctBy<T, K>(this IEnumerable<T> source, Func<T, K> key)
         => source.GroupBy(key).Select(group => group.First());
-    public static IEnumerable<T[]> Chunk<T>(this List<T> source, int count)
+    public static IEnumerable<T[]> Chunk<T>(this IEnumerable<T> items, int count)
     {
+        var source = items.ToList();
         for (int i = 0; i < source.Count; i += count)
             yield return source.Skip(i).Take(count).ToArray();
     }
@@ -29,24 +30,27 @@ internal static class FrameworkProbe
     public static V? GetValueOrDefault<K,V>(this IReadOnlyDictionary<K,V> source, K key)
         => source.TryGetValue(key, out var value) ? value : default;
 
-    // Test-only bridge for fixed, trusted inputs. No general Windows argument escaping.
-    public static void AddArgument(this System.Diagnostics.ProcessStartInfo info, string arg)
-    {
-        if (arg.Contains("\"") || arg.EndsWith("\\")) throw new NotSupportedException(arg);
-        info.Arguments += (info.Arguments.Length == 0 ? "" : " ") + "\"" + arg + "\"";
-    }
     public static async Task WaitAsync(this Task task, CancellationToken token)
     {
+        if (task.IsCompleted) { await task.ConfigureAwait(false); return; }
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using (token.Register(() => cancelled.TrySetCanceled()))
-            await (await Task.WhenAny(task, cancelled.Task).ConfigureAwait(false)).ConfigureAwait(false);
+        {
+            var first = await Task.WhenAny(task, cancelled.Task).ConfigureAwait(false);
+            if (first != task)
+            {
+                // Closing a timed-out pipe can fault the abandoned operation later.
+                _ = task.ContinueWith(t => { _ = t.Exception; }, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            }
+            await first.ConfigureAwait(false);
+        }
     }
     public static async Task<T> WaitAsync<T>(this Task<T> task, CancellationToken token)
     {
         await WaitAsync((Task)task, token).ConfigureAwait(false);
         return await task.ConfigureAwait(false);
     }
-    public static bool Defined<T>(T value) where T : struct, Enum => Enum.IsDefined(typeof(T), value);
 
     public static void Shuffle<T>(this Random random, T[] items)
     {

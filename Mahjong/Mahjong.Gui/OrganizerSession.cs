@@ -13,7 +13,7 @@ sealed class OrganizerSession(Settings settings)
     public string Prepare()
     {
         if (directory != null) return directory;
-        string id = $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"[..24];
+        string id = $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}".Substring(0, 24);
         string path = Path.Combine(settings.replay_directory, Mode, id);
         Directory.CreateDirectory(path);
         using (var file = File.Open(Path.Combine(path, "settings.json"), FileMode.CreateNew, FileAccess.Write))

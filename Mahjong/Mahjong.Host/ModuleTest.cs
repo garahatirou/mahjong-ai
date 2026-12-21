@@ -83,7 +83,8 @@ public static class ModuleTest
                 _ => $"起動失敗　{ex.Message}"
             };
         }
-        string detail = diagnostic is { IsCompletedSuccessfully: true } ? diagnostic.Result : "";
+        if (diagnostic != null && !diagnostic.IsCompleted) Task.WhenAny(diagnostic, Task.Delay(200)).GetAwaiter().GetResult();
+        string detail = diagnostic is { Status: TaskStatus.RanToCompletion } ? diagnostic.Result : "";
         return new(code, message, timer.ElapsedMilliseconds, detail);
     }
 }

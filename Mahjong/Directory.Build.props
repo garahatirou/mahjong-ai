@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup Condition="'$(MahjongNet48)' == 'true'">
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <BaseIntermediateOutputPath>obj/net48-build/</BaseIntermediateOutputPath>
+    <BaseOutputPath Condition="'$(MahjongBuildRoot)' != ''">$(MahjongBuildRoot)/$(MSBuildProjectName)/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(MahjongBuildRoot)' != ''">$(MahjongBuildRoot)/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DefineConstants Condition="'$(FrameworkProbe)' == 'true'">$(DefineConstants);FRAMEWORK_PROBE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MahjongNet48)' == 'true'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+    <Compile Include="$(MSBuildThisFileDirectory)Packaging/Net48/Compat.cs" Link="Compat.cs" />
+  </ItemGroup>
+</Project>

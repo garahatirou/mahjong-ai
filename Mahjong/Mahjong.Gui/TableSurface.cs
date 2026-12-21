@@ -210,7 +210,7 @@ sealed partial class TableSurface
         var melds = s.players[s.self.seat].melds;
         double start = melds.Length == 0 ? 677 - (hand.Count - 1) * 30.5 - (draw != null ? 11 : 0) : 273;
         double left = 1115;
-        foreach (var meld in melds.Reverse())
+        foreach (var meld in Enumerable.Reverse(melds))
         {
             left -= 38 * meld.tiles.Length;
             DrawMeld(meld, left, 788, 38);

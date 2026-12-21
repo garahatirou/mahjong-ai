@@ -128,7 +128,7 @@ public sealed class Round
         if (drawn != null) visible = visible.Append(drawn.code);
         var counts = Tiles.Counts(visible);
         if (pendingKan != null) counts[Tiles.Index(target!)] += pendingKan == "ankan" ? 4 : 1;
-        bool declaration = target != null && pendingKan == null && rivers[turn][^1].riichi;
+        bool declaration = target != null && pendingKan == null && rivers[turn][rivers[turn].Count - 1].riichi;
         var players = Seats.Select(i => new Player(i, scores[i], Ready(i),
             hands[i].Count + (drawn != null && i == seat ? 1 : 0), [.. rivers[i]],
             melds[i].Select(m => i == seat ? m : CallRules.PublicMeld(m)).ToArray(),
@@ -259,7 +259,7 @@ public sealed class Round
 
         foreach (var tile in used) hand.Remove(tile);
         interrupted = true;
-        Array.Clear(ippatsu);
+        Array.Clear(ippatsu, 0, ippatsu.Length);
         int index = choice.meld_index ?? melds[caller].Count;
         TableMeld meld;
         if (action == "kakan")
@@ -274,7 +274,7 @@ public sealed class Round
             else
             {
                 var river = rivers[turn];
-                river[^1] = river[^1] with { called = true };
+                river[river.Count - 1] = river[river.Count - 1] with { called = true };
                 meld = new TableMeld(action, [.. codes, last], turn, river.Count - 1);
             }
             melds[caller].Add(meld);
@@ -356,7 +356,7 @@ public sealed class Round
             bool declare = choice.action == "riichi";
             rivers[turn].Add(new(last, choice.tsumogiri, declare));
             waits[turn] = Waits(turn);
-            io.Event("discard", new { seat = turn, discard = rivers[turn][^1] });
+            io.Event("discard", new { seat = turn, discard = rivers[turn][rivers[turn].Count - 1] });
             Show("discard");
             var claim = Reactions();
             if (reason != null) break;

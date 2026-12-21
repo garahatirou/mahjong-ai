@@ -4,13 +4,16 @@ static class ScriptTests
 {
     public static void Run(string? python, string? node)
     {
-        var folder = Directory.CreateTempSubdirectory("Mahjong scripts 日本語 ");
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"Mahjong scripts 日本語 {Guid.NewGuid():N}"));
         try
         {
             var mixed = Settings.Load("Config/scripts.json");
             var py = mixed.players[0] with { runtime = python };
             var js = mixed.players[1] with { runtime = node };
             var exe = mixed.players[2];
+#if NETFRAMEWORK
+            exe = exe with { module = "Mahjong.BasicAI/bin/Release/net48/Mahjong.BasicAI.exe" };
+#endif
             foreach (var seat in new[] { py, js })
             {
                 var test = ModuleTest.Run(seat, mixed.rules, mixed.response_timeout_ms);
@@ -50,7 +53,7 @@ static class ScriptTests
                 void Compare(string name, params SeatConfig[] seats)
                 {
                     var actual = Play(seats);
-                    int same = expected.Zip(actual).TakeWhile(pair => pair.First == pair.Second).Count();
+                    int same = expected.Zip(actual, (x, y) => x == y).TakeWhile(equal => equal).Count();
                     Scenario.Check(same == expected.Length && same == actual.Length,
                         $"{name} seed {seed}: replay differs at line {same + 2}");
                     Console.WriteLine($"{name} seed {seed}: all {same} replay rows matched after header");

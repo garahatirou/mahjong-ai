@@ -49,8 +49,10 @@ static class ModuleTests
         Console.WriteLine("Connection tests passed: four seats, startup, protocol errors, timeout, cancellation");
     }
 
-    public static void Run()
+    static string hostExecutable = Executable("Mahjong.Host");
+    public static void Run(string? hostPath = null)
     {
+        hostExecutable = hostPath ?? Executable("Mahjong.Host");
         // East declares, then wins 18,000 from West. A penalty on West must end the match.
         RunHost("match", 52872, "after-riichi", "ok", "ok", "ok");
         RunHost("match", 52872, "declare", "ok", "illegal", "ok");
@@ -88,8 +90,10 @@ static class ModuleTests
                 ? 1500 : 5000;
             var settings = new { mode, response_timeout_ms = timeout, players, rules = RuleOptions.Legacy };
             File.WriteAllText(Path.Combine(directory.FullName, "settings.json"), JsonSerializer.Serialize(settings));
-            var start = new ProcessStartInfo(Executable("Mahjong.Host"))
+            var start = new ProcessStartInfo(hostExecutable)
             {
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8,
                 WorkingDirectory = directory.FullName,
                 UseShellExecute = false,
                 RedirectStandardError = true,

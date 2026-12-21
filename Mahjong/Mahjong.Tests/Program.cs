@@ -1,3 +1,8 @@
+if (args is ["--module-host", var hostPath])
+{
+    ModuleTests.Run(Path.GetFullPath(hostPath));
+    return;
+}
 if (args is ["--fault-player", var behavior])
 {
     FaultPlayer.Run(behavior);
