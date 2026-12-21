@@ -19,7 +19,7 @@ static class GuiTests
         if (args is ["--voice"])
         {
             System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.ConsoleTraceListener());
-            foreach (var effect in Enum.GetValues<SoundEffect>().Where(e => JapaneseCalls.Phrase(e) != null))
+            foreach (var effect in ((SoundEffect[])Enum.GetValues(typeof(SoundEffect))).Where(e => JapaneseCalls.Phrase(e) != null))
             {
                 var speech = Task.Run(() => JapaneseCalls.Find(effect)).GetAwaiter().GetResult();
                 Check(speech != null && speech.Length > 2205, "Japanese Windows voice: " + effect);
@@ -42,7 +42,7 @@ static class GuiTests
             return;
         }
         if (args.Length != 0) throw new ArgumentException("Mahjong.Gui.Tests --stress <matches> <firstSeed> [--manual]");
-        var folder = Directory.CreateTempSubdirectory("MahjongGui-");
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongGui-{Guid.NewGuid():N}"));
         try { Play(folder.FullName); }
         finally { folder.Delete(true); app.Shutdown(); }
     }
@@ -456,7 +456,7 @@ static class GuiTests
             audio.Audible(PlaySpeed.Medium) && !audio.Audible(PlaySpeed.Fast), "sound defaults");
         Check(!new SoundOptions(false, 80).Audible(PlaySpeed.Standard) &&
             !new SoundOptions(true, 0).Audible(PlaySpeed.Medium), "mute");
-        foreach (var effect in Enum.GetValues<SoundEffect>())
+        foreach (var effect in ((SoundEffect[])Enum.GetValues(typeof(SoundEffect))))
         {
             var full = TableSounds.Wave(effect, 100);
             var half = TableSounds.Wave(effect, 50);
@@ -494,7 +494,7 @@ static class GuiTests
             Press(ops.sound.preview);
             Check(ops.sound.Playback.Wait(2000), "preview playback");
         }
-        Check(played.SequenceEqual(Enum.GetValues<SoundEffect>()), "all previews");
+        Check(played.SequenceEqual(((SoundEffect[])Enum.GetValues(typeof(SoundEffect)))), "all previews");
         Check(spoken.SequenceEqual(["チー", "ポン", "カン", "リーチ", "ロン", "ツモ"]), "calls");
         ops.sound.Play(TableSounds.ForResult("nagashi_mangan"), PlaySpeed.Standard, announce: false);
         Check(ops.sound.Playback.Wait(2000) && spoken.Count == 6, "silent nagashi announcement");

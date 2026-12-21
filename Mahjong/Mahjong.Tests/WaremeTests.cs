@@ -20,7 +20,7 @@ static class WaremeTests
             Check(ReferenceEquals(w, draws.Next(round, options)), "keep through dealer repeats");
         }
         Check(seen.Count == 36, "all dice combinations");
-        foreach (var method in Enum.GetValues<WaremeMethod>())
+        foreach (var method in ((WaremeMethod[])Enum.GetValues(typeof(WaremeMethod))))
         {
             var random = new WaremeDraw(12);
             var config = options with { wareme = new(WaremeMode.Big, method, 2) };

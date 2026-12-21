@@ -116,7 +116,7 @@ static class GuiStress
             restarts == count - 1, "Did not stop at requested final screen");
         var logs = organizer ? Directory.GetDirectories(Path.Combine(root, official ? "本番" : "リハーサル")).Single() : root;
         if (organizer) Check(Directory.GetFiles(logs, "*.csv").Length == count, "Missing standings");
-        var files = Directory.GetFiles(logs, "*-*.jsonl").Order(StringComparer.Ordinal).ToArray();
+        var files = Directory.GetFiles(logs, "*-*.jsonl").OrderBy(x => x, StringComparer.Ordinal).ToArray();
         Check(files.Length == count, "Missing or extra game logs");
         int decisions = 0, loggedRounds = 0;
         int[] wins = new int[4], calls = new int[4], losses = new int[4];

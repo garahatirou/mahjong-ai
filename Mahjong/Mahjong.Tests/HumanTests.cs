@@ -23,7 +23,7 @@ static class HumanTests
         Check(ui.Exchange(turn) == ready, "invalid input changed the choice");
         var text = output.ToString();
         Check(text.Contains("赤5萬") && text.Contains("立直 ツモ切り 9索") && text.Contains("残り69枚") &&
-              text.Split("表示されている番号").Length == 4, "turn display or retry");
+              text.Split(new[] { "表示されている番号" }, StringSplitOptions.None).Length == 4, "turn display or retry");
         output.GetStringBuilder().Clear();
         var state = turn.state with { turn_seat = 3, pending_kan = "kakan", target = "5m",
             self = turn.state.self with { drawn_tile = null } };
@@ -40,7 +40,7 @@ static class HumanTests
 
     static void RunHost(object[] players, int human, string input, int expected, string mode = "test")
     {
-        var folder = Directory.CreateTempSubdirectory("MahjongHuman-");
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongHuman-{Guid.NewGuid():N}"));
         try
         {
             var settings = new { mode, response_timeout_ms = 5000, players };
@@ -50,7 +50,10 @@ static class HumanTests
                 WorkingDirectory = folder.FullName, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
-                StandardInputEncoding = new UTF8Encoding(false), ArgumentList = { "settings.json", "123" }
+#if !NETFRAMEWORK
+                StandardInputEncoding = new UTF8Encoding(false),
+#endif
+                Arguments = "settings.json 123"
             };
             using var host = Process.Start(start) ?? throw new Exception("Host failed to start");
             var output = host.StandardOutput.ReadToEndAsync();
@@ -59,7 +62,7 @@ static class HumanTests
             host.StandardInput.Close();
             if (!host.WaitForExit(30000))
             {
-                host.Kill(true);
+                TestProcess.Stop(host);
                 throw new Exception("Human seat test timed out");
             }
             Check(host.ExitCode == expected, $"exit {host.ExitCode}: {error.Result}");

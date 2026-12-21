@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(MahjongNet48)' != 'true'">net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Mahjong.Host/ModuleLaunch.cs" Link="ModuleLaunch.cs" />
+    <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Mahjong.Core/Mahjong.Core.csproj"/>
     <ProjectReference Include="../Mahjong.Protocol/Mahjong.Protocol.csproj"/>
     <ProjectReference Include="../Mahjong.Host/Mahjong.Host.csproj"/>

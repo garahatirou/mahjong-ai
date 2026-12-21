@@ -6,6 +6,7 @@ $bin = "$BuildRoot/Mahjong.Gui/bin/Release/net48"
 $notices = "$stage/Notices"
 [void][IO.Directory]::CreateDirectory($notices)
 Get-ChildItem $bin -File -Include *.exe,*.dll,*.exe.config -Recurse | Copy-Item -Destination $stage
+Copy-Item "$BuildRoot/Mahjong.StrongAI/bin/Release/net48/Mahjong.StrongAI.exe*" $stage
 Copy-Item "$PSScriptRoot/Readme.txt" $stage
 Copy-Item "$PSScriptRoot/MIT.txt" $notices
 $assets = Get-Content "$BuildRoot/Mahjong.Gui/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
@@ -40,6 +41,17 @@ try {
     if ((Get-Content $replay -Tail 1 | ConvertFrom-Json).status -ne 'completed') { throw 'Incomplete match' }
     & ./Mahjong.Host.exe --replay $replay --summary
     if ($LASTEXITCODE) { throw 'Replay failed' }
+    $strong = Get-Content Config/settings.json -Raw | ConvertFrom-Json
+    $strong.players[0].module = 'Mahjong.StrongAI.exe'
+    $strong.players[0].arguments = @()
+    $strong | ConvertTo-Json -Depth 30 | Set-Content Config/strong.json
+    & ./Mahjong.Host.exe Config/strong.json 2000 --replay-dir Strong | Out-Null
+    if ($LASTEXITCODE) { throw 'Packaged StrongAI match failed' }
+    $strongReplay = (Get-ChildItem Strong -Filter '*.jsonl').FullName
+    if ((Get-Content $strongReplay -Tail 1 | ConvertFrom-Json).status -ne 'completed') { throw 'Incomplete StrongAI match' }
+    & ./Mahjong.Host.exe --replay $strongReplay --summary | Out-Null
+    if ($LASTEXITCODE) { throw 'StrongAI replay failed' }
+    Write-Host 'Packaged StrongAI + 3 BasicAI match and replay passed'
     if ($External) {
         $settings.players[0].module = (Resolve-Path "$PSScriptRoot/../../Mahjong.BasicAI.Python/player.py").Path
         $settings.players[1].module = (Resolve-Path "$PSScriptRoot/../../Mahjong.BasicAI.JS/player.js").Path

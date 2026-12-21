@@ -26,7 +26,7 @@ static class ReplayTests
         Check(summary.Contains(abort ? "対局中断" : "最終順位") &&
               !summary.Contains(abort ? "最終順位" : "対局中断"), "incorrect completion status");
         int penalties = File.ReadLines(path).Count(line => line.Contains("\"event_type\":\"penalty\""));
-        Check(summary.Split("罰点").Length == penalties + 1, "penalty count");
+        Check(summary.Split(new[] { "罰点" }, StringSplitOptions.None).Length == penalties + 1, "penalty count");
     }
 
     static void CheckStandalone(string path, string summary)
@@ -38,15 +38,15 @@ static class ReplayTests
             RedirectStandardError = true, RedirectStandardOutput = true,
             StandardOutputEncoding = System.Text.Encoding.UTF8
         };
-        start.ArgumentList.Add("--replay");
-        start.ArgumentList.Add(path);
-        start.ArgumentList.Add("--summary");
+        ModuleLaunch.Add(start, "--replay");
+        ModuleLaunch.Add(start, path);
+        ModuleLaunch.Add(start, "--summary");
         using var host = Process.Start(start) ?? throw new Exception("Cannot start replay");
         var output = host.StandardOutput.ReadToEndAsync();
         var error = host.StandardError.ReadToEndAsync();
         if (!host.WaitForExit(15000))
         {
-            host.Kill(true);
+            TestProcess.Stop(host);
             throw new Exception("Replay timed out");
         }
         Check(host.ExitCode == 0 && output.Result == summary && error.Result == "", "standalone command");
@@ -77,7 +77,7 @@ static class ReplayTests
 
     public static void Run()
     {
-        var folder = Directory.CreateTempSubdirectory("MahjongReplay-");
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongReplay-{Guid.NewGuid():N}"));
         try
         {
             string path = Path.Combine(folder.FullName, "牌譜 193.jsonl");
@@ -154,7 +154,7 @@ static class ReplayTests
             var full = RunCommand([path]);
             Check(full.Contains("チー [") && full.Contains("ツモ切り") && full.Contains("表示牌"), "timeline");
             var steps = RunCommand([path, "--step"], "\nB\nn\nq\n");
-            Check(steps.Split("[1/").Length == 3 && steps.Contains("[2/") && steps.Contains("東1局 1本場")
+            Check(steps.Split(new[] { "[1/" }, StringSplitOptions.None).Length == 3 && steps.Contains("[2/") && steps.Contains("東1局 1本場")
                   && steps.Contains("席3(北)") && !steps.Contains("最終順位"), "navigation");
             Check(File.ReadLines(path).SequenceEqual(rows), "source log changed");
             var legacy = rows.ToArray();
@@ -189,7 +189,7 @@ static class ReplayTests
             Change("decision", data => data["substitute"] = true);
             Change("round_end", data => data["scores"]![0] = 0);
             Change("match_end", data => data["results"]![0]!["score"] = 0);
-            File.WriteAllLines(path, rows.SkipLast(1));
+            File.WriteAllLines(path, rows.Take(rows.Count - 1));
             RunCommand([path], expected: 1);
             File.WriteAllLines(path, rows.Append(rows[^1]));
             RunCommand([path], expected: 1);

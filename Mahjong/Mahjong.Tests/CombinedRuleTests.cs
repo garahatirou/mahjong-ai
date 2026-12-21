@@ -9,7 +9,7 @@ static class CombinedRuleTests
         foreach (bool renhouStack in new[] { false, true })
         foreach (bool wheelStack in new[] { false, true })
         foreach (bool multiplyHonba in new[] { false, true })
-        foreach (var split in Enum.GetValues<Split>())
+        foreach (var split in ((Split[])Enum.GetValues(typeof(Split))))
         {
             var rules = new RuleOptions
             {

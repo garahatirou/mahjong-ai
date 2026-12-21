@@ -77,7 +77,7 @@ static class ModuleTests
     static void RunHost(string mode, int seed, params string[] behaviors)
     {
         string label = $"{mode} {seed} {string.Join(",", behaviors)}";
-        var directory = Directory.CreateTempSubdirectory("MahjongModuleTest-");
+        var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongModuleTest-{Guid.NewGuid():N}"));
         try
         {
             var players = behaviors.Select((behavior, seat) => new
@@ -100,14 +100,14 @@ static class ModuleTests
                 RedirectStandardOutput = true,
                 CreateNoWindow = true
             };
-            start.ArgumentList.Add("settings.json");
-            start.ArgumentList.Add(seed.ToString());
+            ModuleLaunch.Add(start, "settings.json");
+            ModuleLaunch.Add(start, seed.ToString());
             using var host = Process.Start(start) ?? throw new Exception("Cannot launch host");
             var output = host.StandardOutput.ReadToEndAsync();
             var error = host.StandardError.ReadToEndAsync();
             if (!host.WaitForExit(30000))
             {
-                host.Kill(true);
+                TestProcess.Stop(host);
                 host.WaitForExit(3000);
                 throw new Exception("Host exceeded the watchdog limit");
             }

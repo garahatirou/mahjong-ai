@@ -29,7 +29,7 @@ static class ScoringTests
     {
         var tiles = Parse(text);
         if (tiles.Length != 14 - 3 * melds.Length) throw new Exception("Incorrect fixture size: " + text);
-        return Scoring.Evaluate(tiles[..^1], tiles[^1], melds, context);
+        return Scoring.Evaluate(tiles.Take(tiles.Length - 1).ToArray(), tiles[tiles.Length - 1], melds, context);
     }
 
     static void Check(bool ok, string description)
@@ -41,8 +41,8 @@ static class ScoringTests
     static HandScore Expect(string text, WinContext context, string names, params Meld[] melds)
     {
         var score = Score(text, context, melds) ?? throw new Exception("Missing win: " + text + " " + names);
-        string actual = string.Join(" ", score.Yaku.Select(y => y.Name).Order());
-        string expected = string.Join(" ", names.Split(' ').Order());
+        string actual = string.Join(" ", score.Yaku.Select(y => y.Name).OrderBy(x => x));
+        string expected = string.Join(" ", names.Split(' ').OrderBy(x => x));
         Check(actual == expected, $"{text} expected {expected}, got {actual}");
         return score;
     }
@@ -57,7 +57,7 @@ static class ScoringTests
             [6000,8000,8000,16000,16000,16000,16000,16000],
             [6000,8000,8000,16000,16000,24000,24000,32000]
         ];
-        foreach (var mode in Enum.GetValues<CountedYakuman>())
+        foreach (var mode in ((CountedYakuman[])Enum.GetValues(typeof(CountedYakuman))))
         {
             for (int i = 0; i < boundaries.Length; i++)
                 Check(Points.Basic(boundaries[i], 30, counted: mode) == expected[(int)mode][i], $"limit {mode} {boundaries[i]}");

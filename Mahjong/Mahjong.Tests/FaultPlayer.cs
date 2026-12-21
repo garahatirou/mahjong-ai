@@ -72,7 +72,7 @@ static class FaultPlayer
                 Console.ReadLine();
                 return false;
             case "bad-utf8":
-                Console.OpenStandardOutput().Write(new byte[] { 0xff, 10 });
+                Console.OpenStandardOutput().Write(new byte[] { 0xff, 10 }, 0, 2);
                 break;
             case "malformed":
                 Console.WriteLine("{");

@@ -20,6 +20,8 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $bin).Path, "$work/size-only.zip")
     Write-Host "GUI output: $($files.Count) files, $($files.Sum) bytes; compressed: $((Get-Item size-only.zip).Length) bytes"
     if ($Package) {
+        dotnet build "$root/Mahjong.StrongAI" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q
+        if ($LASTEXITCODE) { throw 'StrongAI build failed' }
         & "$PSScriptRoot/Pack.ps1" -BuildRoot $work -External:$External
         return
     }

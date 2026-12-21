@@ -107,7 +107,7 @@ static class OptionTests
             same.Play(_ => null);
             Check(same.Game.Summary().Aborted && same.Events("discard").Count() == 4, "first discards");
         }
-        foreach (var timing in Enum.GetValues<KanTiming>())
+        foreach (var timing in ((KanTiming[])Enum.GetValues(typeof(KanTiming))))
         {
             var kans = new Scenario { Rules = new() { draws = new() { kans = KanDraw.Always, timing = timing } } }
                 .Hand(0, "1m 1m 1m 2m 2m 2m 3m 3m 3m 4m 4m 4m 1p")

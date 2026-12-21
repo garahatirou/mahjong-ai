@@ -98,7 +98,8 @@ static class StressTests
         if (end.bust != null) Count("bankruptcy");
         scores = end.results.OrderBy(r => r.seat).Select(r => r.score).ToArray();
         using var stream = File.OpenRead(path);
-        return new(seed, milliseconds, rounds, decisions, scores, events, Convert.ToHexString(SHA256.HashData(stream)));
+        using var sha = SHA256.Create();
+        return new(seed, milliseconds, rounds, decisions, scores, events, BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""));
     }
 
     static async Task<(string Path, Result Data)> Play(string directory, int seed, string config, RuleOptions expected)
@@ -107,8 +108,10 @@ static class StressTests
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
             RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8,
-            ArgumentList = { config, seed.ToString(), "--replay-dir", directory }
+            StandardErrorEncoding = Encoding.UTF8
         };
+        foreach (string argument in new[] { config, seed.ToString(), "--replay-dir", directory })
+            ModuleLaunch.Add(start, argument);
         var timer = Stopwatch.StartNew();
         using var host = Process.Start(start) ?? throw new IOException("Cannot launch host");
         var stdout = host.StandardOutput.ReadToEndAsync();
@@ -116,12 +119,16 @@ static class StressTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try
         {
+#if NETFRAMEWORK
+            while (!host.HasExited) await Task.Delay(50, deadline.Token);
+#else
             await host.WaitForExitAsync(deadline.Token);
+#endif
             await Task.WhenAll(stdout, stderr).WaitAsync(deadline.Token);
         }
         catch (OperationCanceledException)
         {
-            if (!host.HasExited) host.Kill(entireProcessTree: true);
+            if (!host.HasExited) TestProcess.Stop(host);
             throw new TimeoutException("Host exceeded 60 seconds");
         }
         timer.Stop();
@@ -200,11 +207,17 @@ static class StressTests
                 }
             }
         }
-        var options = new ParallelOptions { MaxDegreeOfParallelism = workers };
-        await Parallel.ForEachAsync(Enumerable.Range(first, count), options, async (seed, _) =>
+        int cursor = -1;
+        async Task Worker()
         {
-            if (Volatile.Read(ref failed) == 0) await Test(seed, false);
-        });
+            while (Volatile.Read(ref failed) == 0)
+            {
+                int index = Interlocked.Increment(ref cursor);
+                if (index >= count) return;
+                await Test(first + index, false);
+            }
+        }
+        await Task.WhenAll(Enumerable.Range(0, Math.Min(workers, count)).Select(_ => Worker()));
         if (failed == 0) await Test(first, true);
         var summary = JsonSerializer.Serialize(new { first, count, profiles = profiles.Length, workers, passed, failed, repeated, rounds, decisions,
             seconds = Math.Round(clock.Elapsed.TotalSeconds, 2), totals }, new JsonSerializerOptions { WriteIndented = true });
