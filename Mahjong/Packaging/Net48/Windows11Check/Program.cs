@@ -182,7 +182,8 @@ static class Program
         try
         {
             Directory.CreateDirectory(Work);
-            Log("四人麻雀 Windows 11 動作確認  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            string version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+            Log($"四人麻雀 v{version} Windows 11 動作確認  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             var options = args.Where(a => a != "--auto").ToArray();
             int games = 2;
             if (options.Length != 0 && (options.Length != 2 || options[0] != "--games" ||

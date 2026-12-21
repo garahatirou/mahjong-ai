@@ -1,4 +1,9 @@
 <Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(MahjongNet48)' == 'true'">
     <TargetFramework>net48</TargetFramework>
     <LangVersion>14</LangVersion>
@@ -12,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(MahjongNet48)' == 'true'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
-    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <Compile Include="$(MSBuildThisFileDirectory)Packaging/Net48/Compat.cs" Link="Compat.cs" />
   </ItemGroup>
 </Project>

@@ -1,15 +1,15 @@
 # Mahjong 四人打ち麻雀
-Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
+[GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.0) ・ [リリースノートとSHA-256](Docs/Release-v1.0.0.md)
 
-## Windows 11 向け軽量試用版
+## Windows 11 正式配布版 v1.0.0
 
-[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。第4段階から配布ファイルはこの1個。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
+[四人打ち麻雀 v1.0.0 ZIP](Packages/Mahjong-v1.0.0-Windows11.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIでの対局に .NET 10 SDK は不要。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
 
-初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。本番運営には下記の .NET 10 版を推奨する。
+初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。
 
-別のPCで動作を確認する場合は [Windows 11 動作確認キット](Packages/Mahjong-Windows11-Check.zip) を新しいフォルダーへ展開し、`Windows11Check.exe` を開く。付属AIで2半荘を自動実行し、結果を `Check-日時-識別子/Report.txt` に保存する。通常の対局には上記の単一EXE版だけでよい。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
+別のPCで動作を確認する場合は [Windows 11 動作確認キット](Packages/Mahjong-v1.0.0-Windows11-Check.zip) を新しいフォルダーへ展開し、`Windows11Check.exe` を開く。付属AIで2半荘を自動実行し、結果を `Check-日時-識別子/Report.txt` に保存する。通常の対局には上記の単一EXE版だけでよい。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
 
-## Windows x64 配布版
+## .NET 10 版（Windows x64）
 
 通常版の対局アプリと付属AIは .NET 10 内蔵。書き込み可能な場所に展開し、`App/Mahjong.Gui.exe` を開く。対局だけならこのEXEを空フォルダーにコピーして単独で起動できる。単独起動時は主催者モードで Config、Players、Results を自動作成する。初回起動時には一時フォルダーに実行用DLLも展開される。参加者キットの開発資料やCLIでの牌譜再生を使うときはZIP全体を展開する。
 

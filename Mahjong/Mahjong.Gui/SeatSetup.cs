@@ -74,6 +74,8 @@ sealed partial class SeatSetup : Window
             outputHeading.Text = "運営記録（牌譜・成績・設定）";
             replayDirectory.ToolTip = "書き込み可能な既存フォルダーを指定してください。";
         }
+        if (PortableSetup.SingleFile)
+            Title += "  v" + typeof(SeatSetup).Assembly.GetName().Version!.ToString(3);
         AddOption(speed, "標準", "standard", original.play_speed);
         AddOption(speed, "中速", "medium", original.play_speed);
         AddOption(speed, "高速", "fast", original.play_speed);

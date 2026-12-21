@@ -1,14 +1,23 @@
 # .NET Framework 4.8 移植検証
 
-## 試用版の配布
+## Windows 11 正式配布版 v1.0.0
 
-[試用版ZIP](../Packages/Mahjong-Net48-Preview.zip) には `Mahjong.exe` だけを収録する。書き込み可能な新しいフォルダーに展開し、ダブルクリックする。初回に Config、Players、Results を作成する。以前の版の設定には別のEXE名が記録されているので、初めて単一EXE版を使うときは別フォルダーで設定する。初期設定は付属AI 4席で、「担当」から StrongAI も選べる。対局設定画面で F1 を押すと説明書とライセンスを表示する。
+[正式版ZIP](../Packages/Mahjong-v1.0.0-Windows11.zip) には `Mahjong.exe` だけを収録する。書き込み可能な新しいフォルダーに展開し、ダブルクリックする。初回に Config、Players、Results を作成する。以前の版の設定には別のEXE名が記録されているので、初めて単一EXE版を使うときは別フォルダーで設定する。初期設定は付属AI 4席で、「担当」から StrongAI も選べる。対局設定画面で F1 を押すと説明書とライセンスを表示する。
 
-## 第5段階　Windows 11 の起動確認と連続対局
+### v1.0.0 の公開前試験
+
+通常版と確認キットに含まれる `Mahjong.exe` はいずれも製品バージョン 1.0.0、SHA-256 は `A17ACDE0002EE584E6473554F139E591F312184C742235FE1A86F88B3B732B68`。[両ZIPのSHA-256](Release-v1.0.0.md) も記録した。
+
+- System.Text.Json を 10.0.16 に更新し、直接・間接依存のNuGet監査で警告なし。
+- 通常版で4席の接続、設定再読み込み、StrongAIと付属AIの対局、牌譜再生を確認。Python・JavaScript・EXE 2席の対局は付属AIの牌譜と1,698行一致。
+- 確認キットで通常起動、設定画面、.NET Framework CLR、付属AI 4席の2半荘（22局）、指定回数での停止、正常終了、牌譜再計算に合格。検証PCには追加の .NET 6 と 10 がある。
+- 配布EXEでシード5000〜5094を6並列で実行し、95通りの設定で95半荘、791局、45,086判断を完走。失敗0件。第5段階の同じシードの牌譜と95件すべてでSHA-256が一致した。
+
+## 第5段階　Windows 11 の起動確認と連続対局（正式化前の記録）
 
 ### 実測結果
 
-Windows 11 Pro 26H2（ビルド26300）、.NET Framework 4.8.10008（Release 534296）で、配布ZIPから展開した `Mahjong.exe` を試験した。追加の .NET 6.0.36 と 10.0.15 を検出したため、**.NET 10 未導入のPCでの確認は未実施**。アプリ本体と通常配布ZIPは第4段階と同じものを使った。
+Windows 11 Pro 26H2（ビルド26300）、.NET Framework 4.8.10008（Release 534296）で、配布ZIPから展開した `Mahjong.exe` を試験した。追加の .NET 6.0.36 と 10.0.15 を検出したため、この試験では .NET 10 未導入環境を確認していない。アプリ本体と通常配布ZIPは第4段階と同じものを使った。
 
 | 試験 | 結果 |
 | --- | --- |
@@ -37,7 +46,7 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 
 ### 別PCでの確認
 
-1. [Windows 11 動作確認キット](../Packages/Mahjong-Windows11-Check.zip) を書き込み可能な新しいフォルダーに展開する。同梱の `Mahjong.exe` は単一EXE配布版と同一。通常版のZIPを別に用意する必要はない。
+1. [Windows 11 動作確認キット](../Packages/Mahjong-v1.0.0-Windows11-Check.zip) を書き込み可能な新しいフォルダーに展開する。同梱の `Mahjong.exe` は単一EXE配布版と同一。通常版のZIPを別に用意する必要はない。
 2. `Windows11Check.exe` をダブルクリックする。通常の対局設定画面を開いて閉じ、付属AI 4体で高速・局結果1秒・最終結果1秒の2半荘を自動実行する。終了まで画面を操作しない。
 3. 展開先に作成される `Check-日時-識別子` 内の `Report.txt` で判定を確認する。`Samples.csv` には半荘終了時の経過秒、プロセスのプライベートバイト、ハンドル数、スレッド数を記録する。設定と牌譜は確認ごとの専用フォルダーに保存する。
 
@@ -72,7 +81,7 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 
 Windows 11向けの[起動プログラム](../Packaging/Net48/SingleFile/Program.cs)に GUI、ホスト、両AI、依存ライブラリ、説明書、ライセンスを内蔵する。[Windows Compression API](https://learn.microsoft.com/ja-jp/windows/win32/cmpapi/using-the-compression-api-in-buffer-mode) の LZMS で可逆圧縮し、起動時にメモリ内で展開する。牌の画像と音源は変更していない。対局中もAIは1席ごとの独立プロセスで、同じEXEの起動引数で役割を分ける。標準入出力を直接UTF-8のストリームに接続して、GUI用EXEでもJSON通信できるようにした。
 
-PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -External` を実行する。開発に必要な環境は下記を参照。作成したZIPを日本語と空白を含むパスに展開し、以下を確認してから `Packages/Mahjong-Net48-Preview.zip` を更新する。Gitで管理する配布物はこのZIPのみ。
+PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -External` を実行する。開発に必要な環境は下記を参照。作成したZIPを日本語と空白を含むパスに展開し、以下を確認してから `Packages/Mahjong-v1.0.0-Windows11.zip` を更新する。続けて `./Packaging/Net48/Build-CheckKit.ps1 -Test` で同じEXEを含む確認キットを作成・検証し、両ZIPをGitで管理する。
 
 - EXE 1個から初期設定、画面の読み込み、効果音、使用許諾の読み出しが成功する。
 - 付属AI 4席で半荘と牌譜再生が成功する。GUIで1席を StrongAI に変更して再読込し、4席の接続、StrongAI 混成対局と再生が成功する。
@@ -87,7 +96,7 @@ PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -
 
 ## 第3段階　全プロジェクトの移植と回帰テスト
 
-ソリューション内の8プロジェクトが同じソースから .NET Framework 4.8 と .NET 10 の両方を対象にビルドできる。テスト用のホスト、付属AI、障害を模擬するプレイヤーも4.8で実行した。試用版には任意で選択できる StrongAI を同梱し、既定の4席は BasicAI のままとした。
+ソリューション内の8プロジェクトが同じソースから .NET Framework 4.8 と .NET 10 の両方を対象にビルドできる。テスト用のホスト、付属AI、障害を模擬するプレイヤーも4.8で実行した。単一EXE版には任意で選択できる StrongAI を同梱し、既定の4席は BasicAI のままとした。
 
 | 4.8版の試験 | 確認結果 |
 | --- | --- |
@@ -176,7 +185,7 @@ GUIのRelease出力は17ファイル、合計2,304,522バイト（2.20 MiB）。
 
 ## 再現手順
 
-Windows x64、PowerShell 7.2以上、.NET 10 SDK、付属AIの標準設定を使用する。検証用の参照アセンブリ Microsoft.NETFramework.ReferenceAssemblies.net48 1.0.3 と System.Text.Json 10.0.0 および依存パッケージの取得またはローカルキャッシュが必要。検証ビルドではNuGet監査を無効化している。配布前に依存バージョンを見直し、監査すること。
+Windows x64、PowerShell 7.2以上、.NET 10 SDK、付属AIの標準設定を使用する。検証用の参照アセンブリ Microsoft.NETFramework.ReferenceAssemblies.net48 1.0.3 と System.Text.Json 10.0.16 および依存パッケージの取得またはローカルキャッシュが必要。配布ビルドでは間接依存も含めてNuGet監査を行う。
 
 `Mahjong` フォルダーで実行する。
 

@@ -12,7 +12,7 @@ Copy-Item "$root/Config/basic.json" "$work/Config/basic.json"
 Push-Location $work
 try {
     $project = if ($Package) { 'Mahjong.Gui.Tests' } else { 'Mahjong.Gui' }
-    dotnet build "$root/$project" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" "-p:MahjongBundle=$Package" "-p:FrameworkProbe=$(!$Package)" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q *> build.log
+    dotnet build "$root/$project" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" "-p:MahjongBundle=$Package" "-p:FrameworkProbe=$(!$Package)" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=true -v:q *> build.log
     $rc = $LASTEXITCODE
     Get-Content build.log | Select-Object -Last 4
     if ($rc) { exit $rc }
@@ -21,7 +21,7 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $bin).Path, "$work/size-only.zip")
     Write-Host "GUI output: $($files.Count) files, $($files.Sum) bytes; compressed: $((Get-Item size-only.zip).Length) bytes"
     if ($Package) {
-        dotnet build "$root/Mahjong.StrongAI" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q
+        dotnet build "$root/Mahjong.StrongAI" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=true -v:q
         if ($LASTEXITCODE) { throw 'StrongAI build failed' }
         & "$PSScriptRoot/Pack.ps1" -BuildRoot $work -External:$External
         return

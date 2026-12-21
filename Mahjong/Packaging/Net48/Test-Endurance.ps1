@@ -8,7 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $work = Join-Path $PSScriptRoot ('obj/cli-' + [guid]::NewGuid().ToString('N').Substring(0,8))
-$zip = Join-Path $root 'Packages/Mahjong-Net48-Preview.zip'
+$version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).Project.PropertyGroup[0].Version
+$zip = Join-Path $root "Packages/Mahjong-v$version-Windows11.zip"
 Write-Host "Endurance output: $work"
 dotnet build "$root/Mahjong.Tests" -c Release -m:1 -p:MahjongNet48=true -p:UseSharedCompilation=false -v:q
 if ($LASTEXITCODE) { throw 'Framework test build failed' }

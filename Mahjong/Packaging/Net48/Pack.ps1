@@ -29,12 +29,15 @@ $archive = "$BuildRoot/payload.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $archive, [IO.Compression.CompressionLevel]::NoCompression, $false)
 Add-Type -Path "$PSScriptRoot/Compress.cs"
 [IO.File]::WriteAllBytes($bundle, [MahjongCompressor]::Encode([IO.File]::ReadAllBytes($archive)))
-dotnet build "$PSScriptRoot/SingleFile/Mahjong.csproj" -c Release -m:1 "-p:BundlePath=$bundle" "-p:BaseIntermediateOutputPath=$BuildRoot/launcher/obj/" "-p:BaseOutputPath=$BuildRoot/launcher/bin/" -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q
+dotnet build "$PSScriptRoot/SingleFile/Mahjong.csproj" -c Release -m:1 "-p:BundlePath=$bundle" "-p:BaseIntermediateOutputPath=$BuildRoot/launcher/obj/" "-p:BaseOutputPath=$BuildRoot/launcher/bin/" -p:UseSharedCompilation=false -p:NuGetAudit=true -v:q
 if ($LASTEXITCODE) { throw 'Single-file build failed' }
 $single = "$BuildRoot/package"
 [void][IO.Directory]::CreateDirectory($single)
 Copy-Item "$BuildRoot/launcher/bin/Release/net48/Mahjong.exe" $single
-$zip = "$BuildRoot/Mahjong-Net48-Preview.zip"
+$version = ([xml](Get-Content "$PSScriptRoot/../../Directory.Build.props" -Raw)).Project.PropertyGroup[0].Version
+if ((Get-Item "$single/Mahjong.exe").VersionInfo.ProductVersion -ne $version -or
+    !(Select-String -LiteralPath "$stage/Readme.txt" -SimpleMatch -Pattern "v$version")) { throw 'Release version mismatch' }
+$zip = "$BuildRoot/Mahjong-v$version-Windows11.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($single, $zip, [IO.Compression.CompressionLevel]::SmallestSize, $false)
 $test = "$BuildRoot/配布 テスト"
 [IO.Compression.ZipFile]::ExtractToDirectory($zip, $test)
