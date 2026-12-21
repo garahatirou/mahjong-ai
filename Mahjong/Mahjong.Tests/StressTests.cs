@@ -102,14 +102,15 @@ static class StressTests
         return new(seed, milliseconds, rounds, decisions, scores, events, BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""));
     }
 
-    static async Task<(string Path, Result Data)> Play(string directory, int seed, string config, RuleOptions expected)
+    static async Task<(string Path, Result Data)> Play(string directory, int seed, string config, RuleOptions expected, bool single)
     {
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Mahjong.Host.exe"))
+        var start = new ProcessStartInfo(single ? Path.GetFullPath("Mahjong.exe") : Path.Combine(AppContext.BaseDirectory, "Mahjong.Host.exe"))
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
             RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+        if (single) ModuleLaunch.Add(start, "--host");
         foreach (string argument in new[] { config, seed.ToString(), "--replay-dir", directory })
             ModuleLaunch.Add(start, argument);
         var timer = Stopwatch.StartNew();
@@ -137,7 +138,7 @@ static class StressTests
         return (path, Verify(path, seed, timer.ElapsedMilliseconds, expected));
     }
 
-    public static async Task<int> Run(string[] args, bool varyRules)
+    public static async Task<int> Run(string[] args, bool varyRules, bool single)
     {
         int count = 100, first = 1, workers = 1;
         if (args.Length > 3 || args.Length >= 1 && !int.TryParse(args[0], out count) ||
@@ -145,12 +146,14 @@ static class StressTests
             args.Length >= 3 && !int.TryParse(args[2], out workers) ||
             count <= 0 || first < 0 || (long)first + count - 1 > int.MaxValue || workers is < 1 or > 16)
         {
-            Console.Error.WriteLine("Mahjong.Tests --stress|--stress-rules [count > 0] [firstSeed >= 0] [parallel 1..16]");
+            Console.Error.WriteLine("Mahjong.Tests --stress|--stress-rules|--stress-single [count > 0] [firstSeed >= 0] [parallel 1..16]");
             return 2;
         }
 
         const string config = "Config/settings.json";
         var settings = Settings.Load(config);
+        if (single) Check(settings.mode == "test" && settings.players.All(p => p.module == "Mahjong.exe" &&
+            p.arguments is ["--basic-ai", "--config", "Config/basic.json"]), "Expected the single-file default seats");
         RuleOptions[] profiles = varyRules ? RuleMatrix.Create() : [settings.rules];
         if (count < profiles.Length)
         {
@@ -176,7 +179,7 @@ static class StressTests
             try
             {
                 int index = (seed - first) % profiles.Length;
-                var (path, data) = await Play(repeat ? Path.Combine(root, "repeat") : root, seed, ProfilePath(index), profiles[index]);
+                var (path, data) = await Play(repeat ? Path.Combine(root, "repeat") : root, seed, ProfilePath(index), profiles[index], single);
                 if (repeat)
                 {
                     Check(data.Sha256 == firstHash, "Repeated seed produced a different replay");
@@ -219,7 +222,7 @@ static class StressTests
         }
         await Task.WhenAll(Enumerable.Range(0, Math.Min(workers, count)).Select(_ => Worker()));
         if (failed == 0) await Test(first, true);
-        var summary = JsonSerializer.Serialize(new { first, count, profiles = profiles.Length, workers, passed, failed, repeated, rounds, decisions,
+        var summary = JsonSerializer.Serialize(new { first, count, single, profiles = profiles.Length, workers, passed, failed, repeated, rounds, decisions,
             seconds = Math.Round(clock.Elapsed.TotalSeconds, 2), totals }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(Path.Combine(root, "summary.json"), summary);
         Console.WriteLine(summary);

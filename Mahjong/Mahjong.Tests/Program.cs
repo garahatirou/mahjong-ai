@@ -13,9 +13,9 @@ if (args.FirstOrDefault() == "--scripts")
     ScriptTests.Run(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2));
     return;
 }
-if (args.FirstOrDefault() is "--stress" or "--stress-rules")
+if (args.FirstOrDefault() is "--stress" or "--stress-rules" or "--stress-single")
 {
-    Environment.ExitCode = await StressTests.Run(args.Skip(1).ToArray(), args[0] == "--stress-rules");
+    Environment.ExitCode = await StressTests.Run(args.Skip(1).ToArray(), args[0] != "--stress", args[0] == "--stress-single");
     return;
 }
 

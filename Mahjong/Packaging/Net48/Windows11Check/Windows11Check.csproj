@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <ApplicationIcon>../../../Mahjong.Gui/Mahjong.ico</ApplicationIcon>
+    <AssemblyTitle>四人麻雀 Windows 11 動作確認</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="$(ExpectedHash)" LogicalName="ExpectedHash" />
+  </ItemGroup>
+</Project>

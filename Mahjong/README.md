@@ -7,7 +7,7 @@ Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
 初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。本番運営には下記の .NET 10 版を推奨する。
 
-第3段階で全8プロジェクトを4.8向けにビルドできるようにした。人間席、ローカルルール、効果音・日本語音声、連続対局と主催者向け記録の回帰テストを実施した。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
+別のPCで動作を確認する場合は [Windows 11 動作確認キット](Packages/Mahjong-Windows11-Check.zip) を新しいフォルダーへ展開し、`Windows11Check.exe` を開く。付属AIで2半荘を自動実行し、結果を `Check-日時-識別子/Report.txt` に保存する。通常の対局には上記の単一EXE版だけでよい。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
 
 ## Windows x64 配布版
 
