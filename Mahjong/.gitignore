@@ -2,6 +2,7 @@
 **/obj/
 /Replays/
 /Config/gui.json
+/Config/sound.json
 .vs/
 __pycache__/
 /Distribution/

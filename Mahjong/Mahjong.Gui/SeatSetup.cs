@@ -193,7 +193,8 @@ sealed partial class SeatSetup : Window
             identity.Children.Add(field);
         }
 
-        bool basic = player.module == Bundled && (player.arguments ?? []).SequenceEqual(BasicArgs);
+        bool basic = player.module == Bundled && (player.arguments ?? []).SequenceEqual(BasicArgs) ||
+            player.module == PortableSetup.Module && (player.arguments ?? []).SequenceEqual(PortableSetup.Arguments);
         type.SelectedIndex = string.IsNullOrWhiteSpace(player.module) ? 0 : basic ? 1 : 2;
         var extra = new StackPanel { Margin = new Thickness(0,8,0,0) };
         body.Children.Add(extra);
@@ -263,7 +264,10 @@ sealed partial class SeatSetup : Window
         {
             string? display = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
             if (type.SelectedIndex == 0) return new SeatConfig(player.seat, null, [], display);
-            if (type.SelectedIndex == 1) return new SeatConfig(player.seat, Bundled, BasicArgs, display);
+            if (type.SelectedIndex == 1)
+                return File.Exists("Config/portable.flag")
+                    ? new SeatConfig(player.seat, PortableSetup.Module, PortableSetup.Arguments, display)
+                    : new SeatConfig(player.seat, Bundled, BasicArgs, display);
             string module = path.Text.Trim();
             if (module.Length == 0) throw new InvalidDataException($"{seatLabel}モジュールを指定してください。");
             var exe = language == null || string.IsNullOrWhiteSpace(runtime.Text) ? null : runtime.Text.Trim();

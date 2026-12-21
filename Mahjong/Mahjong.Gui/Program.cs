@@ -12,8 +12,37 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        // Double-clicking the built exe should use the same config and replay folders as the CLI.
-        if (!File.Exists(DefaultConfig))
+        // The portable package shares one runtime, but still starts a separate process for each AI.
+        if (args is ["--basic-ai" or "--host", ..])
+        {
+            var entry = args[0] == "--basic-ai" ? System.Reflection.Assembly.Load("Mahjong.BasicAI") : typeof(LiveGame).Assembly;
+            try
+            {
+                entry.EntryPoint!.Invoke(null, [args[1..]]);
+                return Environment.ExitCode;
+            }
+            catch (System.Reflection.TargetInvocationException e)
+            {
+                Console.Error.WriteLine(e.InnerException?.Message ?? e.Message);
+                return 1;
+            }
+        }
+        bool portable = AppContext.TryGetSwitch("Mahjong.Portable", out bool value) && value;
+        if (portable && (args.Length == 0 || args is ["--prepare"]))
+        {
+            try
+            {
+                PortableSetup.Prepare();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                string message = "書き込み可能なフォルダーに展開してください。\n" + e.Message;
+                if (args.Length == 0) MessageBox.Show(message, "四人麻雀");
+                else Console.Error.WriteLine(message);
+                return 1;
+            }
+        }
+        else if (!File.Exists(DefaultConfig))
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, DefaultConfig))) dir = dir.Parent;
@@ -39,6 +68,15 @@ static class Program
                 }
             }
             bool showSetup = args.Length == 0;
+            if (portable && args is ["--prepare"])
+            {
+                // Verify the packaged WPF resources and settings without opening a visible window.
+                var check = new SeatSetup(DefaultConfig, saved, File.Exists("Config/organizer.flag"));
+                check.Measure(new Size(960, 780));
+                check.Close();
+                app.Shutdown();
+                return 0;
+            }
             bool organizer = showSetup && File.Exists("Config/organizer.flag");
             if (showSetup && File.Exists(saved)) config = saved;
             while (true)
@@ -65,7 +103,8 @@ static class Program
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "四人麻雀", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (portable && args is ["--prepare"]) Console.Error.WriteLine(ex);
+            else MessageBox.Show(ex.Message, "四人麻雀", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
     }

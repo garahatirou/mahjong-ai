@@ -4,16 +4,21 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Mahjong.ico</ApplicationIcon>
+    <PublishSingleFile Condition="'$(PortableKit)' == 'true'">true</PublishSingleFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup Condition="'$(PortableKit)' == 'true'">
+    <RuntimeHostConfigurationOption Include="Mahjong.Portable" Value="true" />
+    <EmbeddedResource Include="../Config/basic.json" LogicalName="Mahjong.Basic.json" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mahjong.Gui.Tests" />
     <Resource Include="Mahjong.ico" />
     <EmbeddedResource Include="Discard.wav" />
     <EmbeddedResource Include="Effects/*.wav" />
     <ProjectReference Include="../Mahjong.Host/Mahjong.Host.csproj" />
-    <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" />
     <Resource Include="../mahjong-tiles/tiles/*.png" Link="Tiles/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

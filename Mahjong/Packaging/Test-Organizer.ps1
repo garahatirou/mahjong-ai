@@ -16,9 +16,22 @@ try {
         if (Get-ChildItem "$kit/$dir" -Force) { throw "Unexpected contents: $dir" }
     }
     if ((Test-Path "$kit/Config/gui.json") -or (Get-ChildItem $kit -File -Recurse | Where-Object Name -Match '\.Tests\.|StrongAI|\.(pdb|log|jsonl|csv|pyc)$')) { throw 'Unexpected data' }
-    dotnet publish Mahjong.Gui.Tests -c Release --no-self-contained -m:1 -p:UseSharedCompilation=false -p:DebugType=None "-p:AppHostRelativeDotNet=../Runtime" --artifacts-path "$check/obj" -o "$check/tests" -v:q
+    if (Get-ChildItem $kit -Recurse -Filter *.dll) { throw 'Unbundled DLL in portable edition' }
+    $alone = [IO.Directory]::CreateDirectory("$check/単体 テスト").FullName
+    Copy-Item "$kit/App/Mahjong.Gui.exe" $alone
+    & "$alone/Mahjong.Gui.exe" --prepare | Out-Host
+    if ($LASTEXITCODE -or !(Test-Path "$alone/Config/settings.json")) { throw 'Standalone startup failed' }
+    Push-Location $alone
+    try {
+        & .\Mahjong.Gui.exe --host Config/settings.json 100 --replay-dir Results | Select-Object -Last 1 | Out-Host
+        if ($LASTEXITCODE) { throw 'Standalone game failed' }
+        $log = (Get-ChildItem Results -Filter '*.jsonl').FullName
+        & .\Mahjong.Gui.exe --host --replay $log --summary | Select-Object -Last 1 | Out-Host
+        if ($LASTEXITCODE) { throw 'Standalone replay failed' }
+    }
+    finally { Pop-Location }
+    dotnet publish Mahjong.Gui.Tests -c Release --no-self-contained -m:1 -p:UseSharedCompilation=false -p:DebugType=None --artifacts-path "$check/obj" -o "$check/tests" -v:q
     if ($LASTEXITCODE) { throw 'Test build failed' }
-    Copy-Item "$check/tests/Mahjong.Gui.Tests.*" "$kit/App/"
     Set-Location $kit
     $settings = Get-Content Config/settings.json -Raw | ConvertFrom-Json
     if ($settings.mode -ne 'test' -or $settings.replay_directory -ne 'Results') { throw 'Unexpected defaults' }
@@ -26,7 +39,7 @@ try {
         $settings.mode = $mode
         $settings | ConvertTo-Json -Depth 8 | Set-Content Config/settings.json
         $count = if ($mode -eq 'test') { 1 } else { 2 }
-        & .\App\Mahjong.Gui.Tests.exe --stress $count 100 --manual
+        & "$check/tests/Mahjong.Gui.Tests.exe" --stress $count 100 --manual
         if ($LASTEXITCODE) { throw "GUI failed: $mode" }
         $label = if ($mode -eq 'test') { 'リハーサル' } else { '本番' }
         $csvs = @(Get-ChildItem Replays -Recurse -Filter '*.csv' | Where-Object { $_.Directory.Parent.Name -eq $label } | Sort-Object Name)

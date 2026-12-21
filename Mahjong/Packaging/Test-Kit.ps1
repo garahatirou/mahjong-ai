@@ -38,7 +38,7 @@ try {
         }
         Write-Host "8 decisions matched: $exe"
     }
-    Test-Responses '.\Mahjong.BasicAI\bin\Release\net10.0\Mahjong.BasicAI.exe' @('--config','Config/basic.json')
+    Test-Responses '.\App\Mahjong.Gui.exe' @('--basic-ai','--config','Config/basic.json')
     $hostExe = '.\App\Mahjong.Host.exe'
     function Test-Game($config, $seed) {
         & $hostExe $config $seed | Select-Object -Last 1 | Out-Host
@@ -62,6 +62,7 @@ try {
         $config.players[1].module = 'MyBotJS/player.js'
         $config.players[1].runtime = $Node
         $config.players[2].module = $exe
+        $config.players[2].arguments = @('--config','Config/basic.json')
         $config | ConvertTo-Json -Depth 8 | Set-Content Config/test-mixed.json -Encoding utf8NoBOM
         [void][IO.Directory]::CreateDirectory("$check/mixed")
         & $hostExe Config/test-mixed.json 100 --replay-dir "$check/mixed" | Select-Object -Last 1 | Out-Host

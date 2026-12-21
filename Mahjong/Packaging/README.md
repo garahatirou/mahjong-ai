@@ -1,6 +1,10 @@
 # 配布パッケージの作成
 
-Windows x64、PowerShell 7.2以降、.NET 10 SDK と同一パッチの .NET 10 Desktop・Core ランタイムと hostfxr を使用する。作業場所は Mahjong.sln のあるフォルダー。作成前に Config/basic.json が配布用の値か確認する。
+ビルドには Windows x64、PowerShell 7.2以降、.NET 10 SDK と Windows の .NET Framework 4.x コンパイラを使用する。初回の発行には NuGet から win-x64 用ランタイムパックなどを取得するための接続が必要。作業場所は Mahjong.sln のあるフォルダー。作成前に Config/basic.json が配布用の値か確認する。
+
+通常版では .NET 10 を圧縮して Mahjong.Gui.exe に内蔵する。付属AIは同じEXEを `--basic-ai` 付きで席ごとに独立起動し、JSON Linesで通信する。CLI用の Mahjong.Host.exe は Windows の .NET Framework を使う小さな起動プログラムで、`--host` モードへ引数と標準入出力・終了コードを渡す。Runtime はライセンス資料のみ。対局だけなら Mahjong.Gui.exe を単独で書き込み可能な空フォルダーへ置く。初回は設定と結果保存先を自動生成し、Windowsの一時フォルダーにネイティブDLLが展開される。
+
+配布先の全PCに .NET 10 Desktop Runtime（x64）がある場合は `-UseInstalledRuntime` を付けると軽量版になる。例は `.\Packaging\Build-Kit.ps1 -Organizer -UseInstalledRuntime`。検証には下記の検索パターンを `Mahjong-Organizer-Desktop10-win-x64-*.zip` または `Mahjong-AI-Kit-Desktop10-win-x64-*.zip` に変更する。
 
 ## 主催者向け対局運営パッケージ
 
@@ -20,7 +24,7 @@ ZIPと同名の .sha256 を保管する。テストは専用の展開先でハ�
 
 Distribution に日時付き ZIP と SHA-256 ファイルを出力する。前回の ZIP は上書きしない。ビルド・検証用の作業フォルダーは Packaging/obj 以下に置く。配布時は対象の ZIP を選び、必要に応じてハッシュを別途伝える。
 
-- 公開用にGUI・ホスト・付属AIを個別に発行する。ランタイムの相対パスが異なるので、中間出力を分離している。3つのEXEは同梱の Runtime だけを参照する。ランタイム更新時は開発機側を更新してキットを再作成する。
+- GUI・ホスト・付属AIをまとめて発行する。ランタイム更新時は開発機の SDK を更新してキットを再作成する。配布用のZIPには単体EXEに加えてガイド、既定設定、CLIの入口、ライセンス資料も含める。
 - 3言語の原本と編集用の MyBotPy、MyBotJS、MyBotCs を収録。C#用に Mahjong.Core と Mahjong.Protocol のソースも含む。Python、Node.js、.NET SDK は参加者が使う言語に合わせて用意する。
 - Start.html、Participant.md、Mixed.md は配布用テンプレート。開発ガイドは Docs のHTML・Markdownから、ビルド済みのフォルダー構成向けに起動手順を差し替える。
 - 個人用の Config/gui.json、過去の牌譜、StrongAI、テスト本体、デバッグシンボルは含めない。初期設定は付属AI4席、テストモード、応答期限5秒。順位や牌譜を含まない空の Replays を作成する。
