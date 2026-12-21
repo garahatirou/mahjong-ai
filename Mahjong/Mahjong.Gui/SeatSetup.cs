@@ -28,6 +28,27 @@ sealed partial class SeatSetup : Window
     public SeatSetup(string source, string destination, bool organizer = false)
     {
         InitializeComponent();
+        if (PortableSetup.SingleFile && AppDomain.CurrentDomain.GetData("Mahjong.Help") is Func<string> help)
+        {
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != System.Windows.Input.Key.F1) return;
+                e.Handled = true;
+                var dialog = new Window
+                {
+                    Title = "四人麻雀　使い方とライセンス", Owner = this,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Width = Math.Min(760, Width), Height = Math.Min(600, Height),
+                    Content = new TextBox
+                    {
+                        Text = help(), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+                        FontSize = 15, Padding = new Thickness(20),
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                    }
+                };
+                dialog.ShowDialog();
+            };
+        }
         sound.preview.Visibility = Visibility.Visible;
         sound.selection.Visibility = Visibility.Visible;
         sound.fast.Visibility = Visibility.Visible;
@@ -182,7 +203,9 @@ sealed partial class SeatSetup : Window
             FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
         identity.Children.Add(wind);
         var name = new TextBox { Text = player.name ?? "" };
-        var type = new ComboBox { ItemsSource = new[] { "人間", "付属AI", "外部モジュール" } };
+        string[] roles = PortableSetup.SingleFile
+            ? ["人間", "付属AI", "外部モジュール", "StrongAI"] : ["人間", "付属AI", "外部モジュール"];
+        var type = new ComboBox { ItemsSource = roles };
         AddField(1, "プレイヤー名", name);
         AddField(2, "担当", type);
         identity.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -204,7 +227,9 @@ sealed partial class SeatSetup : Window
 
         bool basic = player.module == Bundled && (player.arguments ?? []).SequenceEqual(BasicArgs) ||
             player.module == PortableSetup.Module && (player.arguments ?? []).SequenceEqual(PortableSetup.Arguments);
-        type.SelectedIndex = string.IsNullOrWhiteSpace(player.module) ? 0 : basic ? 1 : 2;
+        bool strong = PortableSetup.SingleFile && player.module == PortableSetup.Module &&
+            (player.arguments ?? []).SequenceEqual(PortableSetup.StrongArguments);
+        type.SelectedIndex = string.IsNullOrWhiteSpace(player.module) ? 0 : basic ? 1 : strong ? 3 : 2;
         var extra = new StackPanel { Margin = new Thickness(0,8,0,0) };
         body.Children.Add(extra);
         extra.Children.Add(new TextBlock { Text = "モジュール（EXE・Python・JavaScript）", Margin = new Thickness(0,6,0,2) });
@@ -213,7 +238,7 @@ sealed partial class SeatSetup : Window
         var browse = new Button { Content = "参照…", Padding = new Thickness(12,1,12,1), Margin = new Thickness(6,0,0,0) };
         DockPanel.SetDock(browse, Dock.Right);
         row.Children.Add(browse);
-        var path = new TextBox { Text = basic ? "" : player.module ?? "" };
+        var path = new TextBox { Text = basic || strong ? "" : player.module ?? "" };
         row.Children.Add(path);
         browse.Click += (_, _) =>
         {
@@ -221,7 +246,7 @@ sealed partial class SeatSetup : Window
             if (picker.ShowDialog(this) == true) path.Text = picker.FileName;
         };
         extra.Children.Add(new TextBlock { Text = "起動引数（任意・1行に1個）", Margin = new Thickness(0,6,0,2) });
-        var args = new TextBox { Text = basic ? "" : string.Join(Environment.NewLine, player.arguments ?? []),
+        var args = new TextBox { Text = basic || strong ? "" : string.Join(Environment.NewLine, player.arguments ?? []),
             AcceptsReturn = true, MinLines = 2, MaxLines = 4, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         extra.Children.Add(args);
         var runtimePanel = new StackPanel();
@@ -273,12 +298,17 @@ sealed partial class SeatSetup : Window
         {
             string? display = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
             if (type.SelectedIndex == 0) return new SeatConfig(player.seat, null, [], display);
+            if (type.SelectedIndex == 3)
+                return new SeatConfig(player.seat, PortableSetup.Module, PortableSetup.StrongArguments, display);
             if (type.SelectedIndex == 1)
                 return File.Exists("Config/portable.flag")
                     ? new SeatConfig(player.seat, PortableSetup.Module, PortableSetup.Arguments, display)
                     : new SeatConfig(player.seat, Bundled, BasicArgs, display);
             string module = path.Text.Trim();
             if (module.Length == 0) throw new InvalidDataException($"{seatLabel}モジュールを指定してください。");
+            if (PortableSetup.SingleFile && string.Equals(Path.GetFullPath(module),
+                Path.GetFullPath(PortableSetup.Module), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"{seatLabel}内蔵AIは「担当」から付属AIまたはStrongAIを選んでください。");
             var exe = language == null || string.IsNullOrWhiteSpace(runtime.Text) ? null : runtime.Text.Trim();
             if (language != null)
             {

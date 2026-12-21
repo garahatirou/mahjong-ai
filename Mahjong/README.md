@@ -3,7 +3,9 @@ Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
 ## Windows 11 向け軽量試用版
 
-[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を新しいフォルダーにすべて展開し、`Mahjong.Gui.exe` を開く。依存DLLとほかのEXEも同じフォルダーに残す。初期設定は付属AI 4席。人間は1席までで、外部AI（EXE、Python、JavaScript）も混在できる。スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。本番運営には下記の .NET 10 版を推奨する。
+[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。第4段階から配布ファイルはこの1個。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
+
+初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。本番運営には下記の .NET 10 版を推奨する。
 
 第3段階で全8プロジェクトを4.8向けにビルドできるようにした。人間席、ローカルルール、効果音・日本語音声、連続対局と主催者向け記録の回帰テストを実施した。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
 
@@ -107,7 +109,7 @@ dotnet run --no-build -c Release --project Mahjong.Gui -- Config/settings.json 1
 
 ## StrongAI と対局する
 
-4.8試用版では「外部モジュール」から展開先の `Mahjong.StrongAI.exe` を選ぶ。起動引数は空欄でよい。展開先の共通DLLを使用する。
+4.8単一EXE版では「プレイヤー設定」で対象席の「担当」を「StrongAI」に変更する。ファイルと引数の指定は不要。
 
 「プレイヤー設定」で好きな席を「外部モジュール」にし、「参照…」で [Mahjong.StrongAI.exe](Mahjong.StrongAI/bin/Release/net10.0/Mahjong.StrongAI.exe) を選ぶ。引数は空欄でよい。自分で打つ場合は別の1席を「人間」にする。別フォルダーに持ち出す場合は、EXEと同じ場所のDLL・JSONも一緒にコピーする。実行には .NET 10 ランタイムを使う。
 

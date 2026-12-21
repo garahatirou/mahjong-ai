@@ -80,6 +80,13 @@ static class Program
                 // Verify the packaged WPF resources and settings without opening a visible window.
                 var check = new SeatSetup(DefaultConfig, saved, File.Exists("Config/organizer.flag"));
                 check.Measure(new Size(960, 780));
+                if (PortableSetup.SingleFile)
+                {
+                    if (AppDomain.CurrentDomain.GetData("Mahjong.Help") is not Func<string> help ||
+                        !help().Contains("System.Text.Json")) throw new InvalidDataException("使用許諾がありません。");
+                    foreach (SoundEffect effect in Enum.GetValues(typeof(SoundEffect)))
+                        if (TableSounds.Wave(effect, 100).Length <= 44) throw new InvalidDataException(effect.ToString());
+                }
                 check.Close();
                 app.Shutdown();
                 return 0;

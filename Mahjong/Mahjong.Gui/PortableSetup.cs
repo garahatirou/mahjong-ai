@@ -5,14 +5,18 @@ namespace Mahjong.Gui;
 
 static class PortableSetup
 {
+    public static readonly bool SingleFile = AppContext.TryGetSwitch("Mahjong.SingleFile", out var single) && single;
+    public static readonly string[] StrongArguments = ["--strong-ai"];
 #if NETFRAMEWORK
-    public static readonly string[] Arguments = ["--config", "Config/basic.json"];
-    static string PlayerExe => "Mahjong.BasicAI.exe";
+    public static readonly string[] Arguments = SingleFile
+        ? ["--basic-ai", "--config", "Config/basic.json"] : ["--config", "Config/basic.json"];
+    static string PlayerExe => SingleFile
+        ? Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly()!.Location) : "Mahjong.BasicAI.exe";
 #else
     public static readonly string[] Arguments = ["--basic-ai", "--config", "Config/basic.json"];
     static string PlayerExe => Path.GetFileName(Environment.ProcessPath!);
 #endif
-    public static string Module { get; private set; } = "App/Mahjong.Gui.exe";
+    public static string Module { get; private set; } = SingleFile ? "Mahjong.exe" : "App/Mahjong.Gui.exe";
 
     public static void Prepare()
     {

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
-Console.OutputEncoding = new UTF8Encoding(false);
+if (!AppContext.TryGetSwitch("Mahjong.SingleFile", out var embedded) || !embedded)
+    Console.OutputEncoding = new UTF8Encoding(false);
 if (args.FirstOrDefault() == "--replay")
 {
     Environment.ExitCode = ReplayCommand.Run(args.Skip(1).ToArray(), Console.In, Console.Out, Console.Error);

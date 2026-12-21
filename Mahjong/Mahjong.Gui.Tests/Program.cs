@@ -35,6 +35,13 @@ static class GuiTests
             return;
         }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (args is ["--single-file", var output])
+        {
+            AppContext.SetSwitch("Mahjong.SingleFile", true);
+            try { CheckSingleFile(output); }
+            finally { app.Shutdown(); }
+            return;
+        }
         if (args is ["--stress", _, _] or ["--stress", _, _, "--manual"])
         {
             try { GuiStress.Run(int.Parse(args[1]), int.Parse(args[2]), args.Length == 4); }
@@ -45,6 +52,39 @@ static class GuiTests
         var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongGui-{Guid.NewGuid():N}"));
         try { Play(folder.FullName); }
         finally { folder.Delete(true); app.Shutdown(); }
+    }
+
+    static IEnumerable<T> Find<T>(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is T item) yield return item;
+            foreach (var nested in Find<T>(child)) yield return nested;
+        }
+    }
+
+    static void CheckSingleFile(string output)
+    {
+        Check(!File.Exists(output), "new test configuration required");
+        var setup = new SeatSetup("Config/settings.json", output, true);
+        var seats = Find<System.Windows.Controls.ComboBox>(setup.seats).ToArray();
+        Check(seats.Length == 4 && seats.All(box => box.SelectedItem as string == "付属AI"), "default players");
+        seats[0].SelectedItem = "StrongAI";
+        setup.official.IsChecked = false;
+        Check(setup.Save(), "save StrongAI");
+        setup.Close();
+        var saved = Settings.Load(output);
+        Check(saved.players[0].arguments is ["--strong-ai"], "StrongAI arguments");
+        var reopened = new SeatSetup(output, output, true);
+        Check(Find<System.Windows.Controls.ComboBox>(reopened.seats).First().SelectedItem as string == "StrongAI",
+            "restore StrongAI");
+        reopened.Close();
+        foreach (var player in saved.players)
+        {
+            var result = ModuleTest.Run(player, saved.rules, saved.response_timeout_ms);
+            Check(result.Code == "ok", result.ToString());
+        }
+        Console.WriteLine("Single-file role selection, reload and four connections passed");
     }
 
     static void CheckFaces(TableSurface table)
@@ -527,14 +567,6 @@ static class GuiTests
             Settings.Load(opsFile).mode == "match", "reset to official after rehearsal");
         Check(OrganizerSession.CsvText(" =2,\"x\"") == "\"' =2,\"\"x\"\"\"", "safe CSV");
         var setup = new SeatSetup(Mahjong.Gui.Program.DefaultConfig, file);
-        static IEnumerable<T> Find<T>(DependencyObject root)
-        {
-            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-            {
-                if (child is T item) yield return item;
-                foreach (var nested in Find<T>(child)) yield return nested;
-            }
-        }
         static void RenderTab(SeatSetup window, int tab, string name, bool tall = false)
         {
             window.tabs.SelectedIndex = tab;

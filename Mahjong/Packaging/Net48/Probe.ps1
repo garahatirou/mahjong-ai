@@ -11,7 +11,8 @@ Write-Host "Net48 probe: $work"
 Copy-Item "$root/Config/basic.json" "$work/Config/basic.json"
 Push-Location $work
 try {
-    dotnet build "$root/Mahjong.Gui" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" "-p:FrameworkProbe=$(!$Package)" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q *> build.log
+    $project = if ($Package) { 'Mahjong.Gui.Tests' } else { 'Mahjong.Gui' }
+    dotnet build "$root/$project" -c Release -p:MahjongNet48=true "-p:MahjongBuildRoot=$work" "-p:MahjongBundle=$Package" "-p:FrameworkProbe=$(!$Package)" -m:1 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q *> build.log
     $rc = $LASTEXITCODE
     Get-Content build.log | Select-Object -Last 4
     if ($rc) { exit $rc }

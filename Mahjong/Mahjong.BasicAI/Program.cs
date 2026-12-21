@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text;
-Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+if (!AppContext.TryGetSwitch("Mahjong.SingleFile", out var embedded) || !embedded)
+    Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
 var settings = JsonDocument.Parse(File.ReadAllText(args[1])).RootElement.GetProperty("strategy");
 var rules = RuleOptions.Default;
 while (Console.ReadLine() is string line)

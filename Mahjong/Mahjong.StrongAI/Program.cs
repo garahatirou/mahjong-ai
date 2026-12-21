@@ -1,7 +1,8 @@
 using System.Text;
 using System.Text.Json;
 
-Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+if (!AppContext.TryGetSwitch("Mahjong.SingleFile", out var embedded) || !embedded)
+    Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
 var safety = new RiichiSafety();
 var rules = RuleOptions.Default;
 while (Console.ReadLine() is string line)

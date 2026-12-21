@@ -2,9 +2,30 @@
 
 ## 試用版の配布
 
-[試用版ZIP](../Packages/Mahjong-Net48-Preview.zip) は初回検証後に作成した。書き込み可能な新しいフォルダーに全ファイルを展開し、`Mahjong.Gui.exe` を起動する。初回に Config、Players、Results を作成する。付属AIには同梱の `Mahjong.BasicAI.exe` を使用する。GUIのEXEをAIとして起動する方式では標準入出力の通信に失敗した。
+[試用版ZIP](../Packages/Mahjong-Net48-Preview.zip) には `Mahjong.exe` だけを収録する。書き込み可能な新しいフォルダーに展開し、ダブルクリックする。初回に Config、Players、Results を作成する。以前の版の設定には別のEXE名が記録されているので、初めて単一EXE版を使うときは別フォルダーで設定する。初期設定は付属AI 4席で、「担当」から StrongAI も選べる。対局設定画面で F1 を押すと説明書とライセンスを表示する。
 
-下記の開発環境で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package` を実行すると、画面出力用の検証コードを除いてビルドし、説明書とライセンスを同梱する。作成したZIPを日本語と空白を含むパスへ展開し、GUIの初期設定処理、生成された設定によるホストと付属AI 4体の半荘、牌譜再生が成功した場合に `Packages/Mahjong-Net48-Preview.zip` を更新する。Gitで管理する配布物はこのZIPのみ。試用版の操作範囲は同梱の Readme.txt を参照。
+## 第4段階　単一EXE化と容量削減
+
+| 測定対象 | 第3段階 | 第4段階 | 削減率 |
+| --- | ---: | ---: | ---: |
+| ZIP内のファイル数 | 23 | 1 | 95.7% |
+| 初回起動前の合計バイト数 | 2,418,797 | 1,132,032 | 53.2% |
+| 配布ZIPのバイト数 | 1,198,875 | 1,125,127 | 6.2% |
+
+Windows 11向けの[起動プログラム](../Packaging/Net48/SingleFile/Program.cs)に GUI、ホスト、両AI、依存ライブラリ、説明書、ライセンスを内蔵する。[Windows Compression API](https://learn.microsoft.com/ja-jp/windows/win32/cmpapi/using-the-compression-api-in-buffer-mode) の LZMS で可逆圧縮し、起動時にメモリ内で展開する。牌の画像と音源は変更していない。対局中もAIは1席ごとの独立プロセスで、同じEXEの起動引数で役割を分ける。標準入出力を直接UTF-8のストリームに接続して、GUI用EXEでもJSON通信できるようにした。
+
+PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -External` を実行する。開発に必要な環境は下記を参照。作成したZIPを日本語と空白を含むパスに展開し、以下を確認してから `Packages/Mahjong-Net48-Preview.zip` を更新する。Gitで管理する配布物はこのZIPのみ。
+
+- EXE 1個から初期設定、画面の読み込み、効果音、使用許諾の読み出しが成功する。
+- 付属AI 4席で半荘と牌譜再生が成功する。GUIで1席を StrongAI に変更して再読込し、4席の接続、StrongAI 混成対局と再生が成功する。
+- `-External` 指定時は Python と JavaScript を各1席、付属AIを2席で実行し、シード100の設定行以外の1,698行が付属AI 4席の結果と一致する。
+- 実行後、展開先に追加のEXEやDLLがない。
+
+単独の牌譜再生は展開先のPowerShellで次のように実行する。GUI用EXEの出力をパイプで受け取る。
+
+```powershell
+.\Mahjong.exe --host --replay "Results\対象の牌譜.jsonl" --summary | Out-Host
+```
 
 ## 第3段階　全プロジェクトの移植と回帰テスト
 
@@ -114,4 +135,4 @@ dotnet build Mahjong.sln -c Release -m:1 -p:UseSharedCompilation=false
 
 ## 残る作業
 
-単一EXE化、.NET 10 未導入の Windows 11 での起動確認、長時間連続運転と実機の音声出力確認は後続段階で実施する。
+.NET 10 未導入の Windows 11 での起動確認、長時間連続運転と実機の音声出力確認は第5段階で実施する。
