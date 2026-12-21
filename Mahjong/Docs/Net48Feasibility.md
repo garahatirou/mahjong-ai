@@ -1,5 +1,11 @@
 # .NET Framework 4.8 移植検証
 
+## 試用版の配布
+
+[試用版ZIP](../Packages/Mahjong-Net48-Preview.zip) は初回検証後に作成した。書き込み可能な新しいフォルダーに全ファイルを展開し、`Mahjong.Gui.exe` を起動する。初回に Config、Players、Results を作成する。付属AIには同梱の `Mahjong.BasicAI.exe` を使用する。GUIのEXEをAIとして起動する方式では標準入出力の通信に失敗した。
+
+下記の開発環境で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package` を実行すると、画面出力用の検証コードを除いてビルドし、説明書とライセンスを同梱する。作成したZIPを日本語と空白を含むパスへ展開し、GUIの初期設定処理、生成された設定によるホストと付属AI 4体の半荘、牌譜再生が成功した場合に `Packages/Mahjong-Net48-Preview.zip` を更新する。Gitで管理する配布物はこのZIPのみ。試用版の操作範囲は同梱の Readme.txt を参照。
+
 ## 判定
 
 条件付きで移植可能。付属AI 4体の対局、牌譜の相互再生、WPFの画面描画まで確認した。追加インストール不要、単一EXE、5 MB以下という配布目標のうち、容量には見通しが立った。現行の .NET 10 版と配布手順は維持する。

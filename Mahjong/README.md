@@ -1,7 +1,9 @@
 # Mahjong 四人打ち麻雀
 Windows、.NET 10 SDK。PowerShellでこのフォルダーを開く。
 
-[.NET Framework 4.8 移植検証](Docs/Net48Feasibility.md) では、付属AI 4体の対局、牌譜比較、WPF描画、容量測定まで確認済み。4.8版は検証専用で、通常のビルドと配布は .NET 10 を使用する。
+## Windows 11 向け軽量試用版
+
+[.NET Framework 4.8 試用版 ZIP](Packages/Mahjong-Net48-Preview.zip) を新しいフォルダーにすべて展開し、`Mahjong.Gui.exe` を開く。付属AI 4席の動作確認用。依存DLLとほかのEXEも同じフォルダーに残す。外部AIの利用や本番運営には下記の .NET 10 版を使用する。[検証内容とZIPの再作成手順](Docs/Net48Feasibility.md)
 
 ## Windows x64 配布版
 

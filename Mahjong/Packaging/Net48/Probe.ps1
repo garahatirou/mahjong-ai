@@ -1,6 +1,6 @@
 #requires -Version 7.2
 # Feasibility only. Use the bundled four players, never participant submissions.
-param([int[]]$Seeds = @(100, 101, 2026))
+param([int[]]$Seeds = @(100, 101, 2026), [switch]$Package)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $work = Join-Path $PSScriptRoot ('obj/run-' + [guid]::NewGuid().ToString('N').Substring(0,8))
@@ -13,6 +13,9 @@ foreach ($name in 'Mahjong.Core','Mahjong.Protocol','Mahjong.BasicAI','Mahjong.H
         $path = Join-Path $dir $f.Name
         if ($f.Extension -eq '.csproj') {
             $text = (Get-Content $f.FullName -Raw) -replace 'net10.0(-windows)?','net48'
+            if ($Package -and $name -eq 'Mahjong.Gui') {
+                $text = $text.Replace('</Project>', '<ItemGroup><EmbeddedResource Include="../Config/basic.json" LogicalName="Mahjong.Basic.json" /></ItemGroup></Project>')
+            }
             $text = $text.Replace('</Project>', @'
   <PropertyGroup>
     <LangVersion>14</LangVersion>
@@ -31,8 +34,16 @@ foreach ($name in 'Mahjong.Core','Mahjong.Protocol','Mahjong.BasicAI','Mahjong.H
             Set-Content $path $text
         } elseif ($f.Extension -eq '.cs') {
             $text = Get-Content $f.FullName -Raw
+            if ($Package -and $name -eq 'Mahjong.Gui' -and $f.Name -eq 'PortableSetup.cs') {
+                # The Framework WinExe cannot reliably provide console streams to the AI.
+                $text = $text.Replace('"--basic-ai", ', '').Replace('Path.GetFileName(Environment.ProcessPath!)', '"Mahjong.BasicAI.exe"')
+            }
             if ($name -eq 'Mahjong.Gui' -and $f.Name -eq 'Program.cs') {
-                $text = $text.Replace('if (args is ["--basic-ai"', 'if (args is ["--probe"]) return WpfProbe.Run(); if (args is ["--basic-ai"')
+                if ($Package) {
+                    $text = $text.Replace('AppContext.TryGetSwitch("Mahjong.Portable", out bool value) && value', 'true')
+                } else {
+                    $text = $text.Replace('if (args is ["--basic-ai"', 'if (args is ["--probe"]) return WpfProbe.Run(); if (args is ["--basic-ai"')
+                }
             }
             $text = $text.Replace('bin/{configuration}/net10.0/', 'bin/{configuration}/net48/')
             $text = $text.Replace('Enum.IsDefined(', 'FrameworkProbe.Defined(').Replace('.Order()', '.OrderBy(x => x)')
@@ -64,7 +75,9 @@ foreach ($name in 'Mahjong.Core','Mahjong.Protocol','Mahjong.BasicAI','Mahjong.H
     }
 }
 Copy-Item "$root/Mahjong.Gui/Effects" "$work/Mahjong.Gui" -Recurse -Force
-Copy-Item "$PSScriptRoot/WpfProbe.cs" "$work/Mahjong.Gui"
+if (!$Package) { Copy-Item "$PSScriptRoot/WpfProbe.cs" "$work/Mahjong.Gui" }
+[void][IO.Directory]::CreateDirectory("$work/Config")
+Copy-Item "$root/Config/basic.json" "$work/Config/basic.json"
 [void][IO.Directory]::CreateDirectory("$work/mahjong-tiles/tiles")
 Copy-Item "$root/mahjong-tiles/tiles/*.png" "$work/mahjong-tiles/tiles"
 Push-Location $work
@@ -77,8 +90,10 @@ try {
     $files = Get-ChildItem $bin -Recurse -File | Measure-Object Length -Sum
     [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $bin).Path, "$work/size-only.zip")
     Write-Host "GUI output: $($files.Count) files, $($files.Sum) bytes; compressed: $((Get-Item size-only.zip).Length) bytes"
-    [void][IO.Directory]::CreateDirectory("$work/Config")
-    Copy-Item "$root/Config/basic.json" Config/basic.json
+    if ($Package) {
+        & "$PSScriptRoot/Pack.ps1" -BuildRoot $work
+        return
+    }
     foreach ($version in 'net48','net10.0') {
         $players = foreach ($seat in 0..3) {
             $exe = "Mahjong.BasicAI/bin/{configuration}/$version/Mahjong.BasicAI.exe"
