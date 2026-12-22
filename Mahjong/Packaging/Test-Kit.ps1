@@ -38,8 +38,17 @@ try {
         }
         Write-Host "8 decisions matched: $exe"
     }
-    Test-Responses '.\App\Mahjong.Gui.exe' @('--basic-ai','--config','Config/basic.json')
-    $hostExe = '.\App\Mahjong.Host.exe'
+    $app = if (Test-Path App/Mahjong.exe) { '.\App\Mahjong.exe' } else { '.\App\Mahjong.Gui.exe' }
+    if ($app -eq '.\App\Mahjong.exe') {
+        $gui = Start-Process -FilePath (Resolve-Path $app).Path -ArgumentList '--prepare' -WindowStyle Hidden -PassThru -RedirectStandardError "$check/gui-error.txt"
+        if (!$gui.WaitForExit(30000)) { $gui.Kill(); throw 'GUI setup timeout' }
+        if ($gui.ExitCode -ne 0 -or (Test-Path App/Config) -or (Test-Path Config/organizer.flag)) {
+            throw "Participant GUI setup failed ($($gui.ExitCode)). See $check/gui-error.txt"
+        }
+        Write-Host 'Participant GUI setup passed.'
+    }
+    Test-Responses $app @('--basic-ai','--config','Config/basic.json')
+    $hostExe = if (Test-Path App/Mahjong.Cli.exe) { '.\App\Mahjong.Cli.exe' } else { '.\App\Mahjong.Host.exe' }
     function Test-Game($config, $seed) {
         & $hostExe $config $seed | Select-Object -Last 1 | Out-Host
         if ($LASTEXITCODE) { throw "Match failed: $config" }

@@ -1,5 +1,18 @@
 # 配布パッケージの作成
 
+## Windows 11 参加者向けキット
+
+PowerShell 7.2 以降で Mahjong フォルダーから実行する。通常版の配布ZIPを入力に使い、同じバージョンの参加者用ZIPと SHA-256 を Packages に出力する。既存の同名キットは上書きする。テストには Python、Node.js と .NET 10 SDK が必要。
+
+```powershell
+.\Packaging\Build-Kit.ps1 -Net48
+.\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
+```
+
+バージョン更新時はテスト対象のファイル名を変更する。参加者用ZIPはGitに保存し、通常版のGitHub Releases添付とは別に管理する。App と Config の位置関係を維持する。CLI は内蔵アセンブリとの名前の衝突を避けるため `Mahjong.Cli.exe` とする。
+
+## .NET 10 版
+
 ビルドには Windows x64、PowerShell 7.2以降、.NET 10 SDK と Windows の .NET Framework 4.x コンパイラを使用する。初回の発行には NuGet から win-x64 用ランタイムパックなどを取得するための接続が必要。作業場所は Mahjong.sln のあるフォルダー。作成前に Config/basic.json が配布用の値か確認する。
 
 通常版では .NET 10 を圧縮して Mahjong.Gui.exe に内蔵する。付属AIは同じEXEを `--basic-ai` 付きで席ごとに独立起動し、JSON Linesで通信する。CLI用の Mahjong.Host.exe は Windows の .NET Framework を使う小さな起動プログラムで、`--host` モードへ引数と標準入出力・終了コードを渡す。Runtime はライセンス資料のみ。対局だけなら Mahjong.Gui.exe を単独で書き込み可能な空フォルダーへ置く。初回は設定と結果保存先を自動生成し、Windowsの一時フォルダーにネイティブDLLが展開される。

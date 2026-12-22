@@ -15,7 +15,12 @@ static class ConsoleHost
         string line = Environment.CommandLine.TrimStart();
         int end = line.StartsWith("\"") ? line.IndexOf('"', 1) + 1 : line.IndexOfAny(new[] { ' ', '\t' });
         string args = end < 0 ? "" : line.Substring(end).TrimStart();
-        var info = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Mahjong.Gui.exe"), "--host " + args)
+#if NET48
+        const string app = "Mahjong.exe";
+#else
+        const string app = "Mahjong.Gui.exe";
+#endif
+        var info = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, app), "--host " + args)
         {
             UseShellExecute = false,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true

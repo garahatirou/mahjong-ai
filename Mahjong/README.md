@@ -1,6 +1,12 @@
 # Mahjong 四人打ち麻雀
 [GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.0) ・ [リリースノートとSHA-256](Docs/Release-v1.0.0.md)
 
+## 参加者向け AI 開発キット（Windows 11）
+
+[本体・サンプル・開発マニュアル一式](Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip.sha256)
+
+ZIPをすべて展開し、`Mahjong-AI-Kit/Start.html` を開く。正式版と同じ `App/Mahjong.exe` を参加者用のテストモードで起動できる。編集用の MyBotPy、MyBotJS、MyBotCs と、比較用の原本、JSON通信仕様、練習問題8件、牌譜再生用のコマンドを同梱。開発には使う言語に応じて Python 3、Node.js、.NET 10 SDK のいずれかを用意する。[作成・検証手順](Packaging/README.md)
+
 ## Windows 11 正式配布版 v1.0.0
 
 [四人打ち麻雀 v1.0.0 ZIP](Packages/Mahjong-v1.0.0-Windows11.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIでの対局に .NET 10 SDK は不要。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。

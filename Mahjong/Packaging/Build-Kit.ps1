@@ -1,6 +1,7 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([switch]$Organizer, [switch]$UseInstalledRuntime)
+param([switch]$Organizer, [switch]$UseInstalledRuntime, [switch]$Net48)
+if ($Net48 -and ($Organizer -or $UseInstalledRuntime)) { throw '-Net48 is for the Windows 11 participant kit only.' }
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -26,28 +27,41 @@ function Copy-KitFile([string]$source, [string]$relative = $source) {
 }
 Push-Location $root
 try {
-    $dotnet = Split-Path (Get-Command dotnet.exe).Source
     $out = Join-Path $build 'publish'
-    [string[]]$runtimeArgs = if ($UseInstalledRuntime) { '-p:SelfContained=false' } else {
-        @('--self-contained','-p:EnableCompressionInSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true')
+    $basic = 'App/Mahjong.Gui.exe'
+    $compilerOptions = @()
+    if ($Net48) {
+        $release = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup[0].Version
+        $version = "Framework 4.8 / Mahjong v$release"
+        $basic = 'App/Mahjong.exe'
+        $compilerOptions = @('/define:NET48')
+        [IO.Compression.ZipFile]::ExtractToDirectory("$root/Packages/Mahjong-v$release-Windows11.zip", $out)
+        if ((Get-Item "$out/Mahjong.exe").VersionInfo.ProductVersion -ne $release) { throw 'Release version mismatch' }
+        Copy-KitFile "$out/Mahjong.exe" $basic
+    } else {
+        $dotnet = Split-Path (Get-Command dotnet.exe).Source
+        [string[]]$runtimeArgs = if ($UseInstalledRuntime) { '-p:SelfContained=false' } else {
+            @('--self-contained','-p:EnableCompressionInSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true')
+        }
+        dotnet publish Mahjong.Gui -c Release -r win-x64 @runtimeArgs -m:1 -v:q `
+            -p:PortableKit=true -p:SatelliteResourceLanguages=ja `
+            -p:DebugType=None -p:UseSharedCompilation=false --artifacts-path "$build/artifacts" -o $out
+        if ($LASTEXITCODE) { throw 'Portable publish failed' }
+        $deps = Get-Content "$build/artifacts/bin/Mahjong.Gui/release_win-x64/Mahjong.Gui.deps.json" -Raw | ConvertFrom-Json -AsHashtable
+        $version = ($deps.libraries.Keys | Where-Object { $_ -like 'runtimepack.Microsoft.NETCore.App.Runtime.win-x64/*' }) -replace '^.*/',''
+        if ($UseInstalledRuntime) { $version = '10 Desktop x64 required' }
+        if (!$version) { throw 'Cannot identify bundled runtime' }
+        Copy-KitFile "$out/Mahjong.Gui.exe" 'App/Mahjong.Gui.exe'
+        foreach ($name in 'LICENSE.txt','ThirdPartyNotices.txt') { Copy-KitFile "$dotnet/$name" "Runtime/$name" }
     }
-    dotnet publish Mahjong.Gui -c Release -r win-x64 @runtimeArgs -m:1 -v:q `
-        -p:PortableKit=true -p:SatelliteResourceLanguages=ja `
-        -p:DebugType=None -p:UseSharedCompilation=false --artifacts-path "$build/artifacts" -o $out
-    if ($LASTEXITCODE) { throw 'Portable publish failed' }
-    $deps = Get-Content "$build/artifacts/bin/Mahjong.Gui/release_win-x64/Mahjong.Gui.deps.json" -Raw | ConvertFrom-Json -AsHashtable
-    $version = ($deps.libraries.Keys | Where-Object { $_ -like 'runtimepack.Microsoft.NETCore.App.Runtime.win-x64/*' }) -replace '^.*/',''
-    if ($UseInstalledRuntime) { $version = '10 Desktop x64 required' }
-    if (!$version) { throw 'Cannot identify bundled runtime' }
-    Copy-KitFile "$out/Mahjong.Gui.exe" 'App/Mahjong.Gui.exe'
     # The optional command-line frontend uses the console supplied by Windows.
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ "/out:$out\Mahjong.Host.exe" "$pwd\Packaging\ConsoleHost.cs"
+    # A sibling Mahjong.Host.exe would shadow the assembly embedded in the Framework GUI.
+    $launcher = if ($Net48) { 'Mahjong.Cli.exe' } else { 'Mahjong.Host.exe' }
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ @compilerOptions "/out:$out\$launcher" "$pwd\Packaging\ConsoleHost.cs"
     if ($LASTEXITCODE) { throw 'Console launcher build failed' }
-    Copy-KitFile "$out/Mahjong.Host.exe" 'App/Mahjong.Host.exe'
-    foreach ($name in 'LICENSE.txt','ThirdPartyNotices.txt') { Copy-KitFile "$dotnet/$name" "Runtime/$name" }
+    Copy-KitFile "$out/$launcher" "App/$launcher"
     [void][IO.Directory]::CreateDirectory("$kit/Replays")
     Write-KitText 'Config/portable.flag' 'Portable'
-    $basic = 'App/Mahjong.Gui.exe'
     $basicArgs = @('--basic-ai','--config','Config/basic.json')
     if ($Organizer) {
         foreach ($folder in 'Players','Results') {
@@ -123,6 +137,18 @@ try {
         Write-KitText 'Docs/Replay.md' $replay
     }
 
+    if ($Net48) {
+        foreach ($file in 'Start.html','README.md','Docs/AI-Guide.md','Docs/AI-Guide.html','Docs/ScriptAI.md','Docs/Replay.md') {
+            $body = (Get-Content "$kit/$file" -Raw).Replace('Mahjong.Gui.exe','Mahjong.exe')
+            $body = $body.Replace('Mahjong.Host.exe',$launcher)
+            $body = $body.Replace('対局アプリと付属AIは .NET 10 を内蔵しています。','対局アプリと付属AIは Windows 11 標準の .NET Framework 4.8 以降で動作します。')
+            $body = $body.Replace('初回起動時に一時フォルダーへ実行用ファイルを自動展開します。','')
+            $body = $body -replace '(?m)^- \[\.NET ライセンス\].*$', '- 本体の説明書とライセンスは対局設定画面で F1 を押して確認できます。'
+            $body = $body.Replace('対局アプリと付属AIは準備済みです。','四人打ち麻雀 v' + $release + ' ／ 参加者向けテストモード。')
+            $body = $body.Replace('Mahjong.BasicAI.Python/','MyBotPy/').Replace('Mahjong.BasicAI.JS/','MyBotJS/').Replace('Mahjong.BasicAI/Program.cs','MyBotCs/Program.cs')
+            Write-KitText $file $body
+        }
+    }
     if ($UseInstalledRuntime) {
         $note = 'この軽量版は .NET 10 Desktop Runtime（Windows x64）導入済みのPC用です。未導入のPCでは通常版を使用してください。'
         foreach ($file in 'Start.html','README.md') {
@@ -138,7 +164,7 @@ try {
     Push-Location $kit
     try {
         $expected = Get-Content "$root/Docs/Examples/expected.jsonl" | ConvertFrom-Json
-        $actual = Get-Content "$root/Docs/Examples/practice.jsonl" | & .\App\Mahjong.Gui.exe @basicArgs | ConvertFrom-Json
+        $actual = Get-Content "$root/Docs/Examples/practice.jsonl" | & ".\$basic" @basicArgs | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or $actual.Count -ne 8) { throw 'Bundled AI did not answer all requests.' }
         for ($i=0; $i -lt 8; $i++) {
             if ($actual[$i].type -ne 'action_response' -or $actual[$i].request_id -ne $expected[$i].request_id -or $actual[$i].action_id -ne $expected[$i].action_id) {
@@ -149,10 +175,18 @@ try {
     finally { Pop-Location }
     $prefix = if ($UseInstalledRuntime) { "$kitName-$edition" } else { $kitName }
     $filename = "$prefix-win-x64-$(Get-Date -Format yyyyMMdd-HHmmss).zip"
+    if ($Net48) {
+        $filename = "$kitName-v$release-Windows11.zip"
+        $destination = $build
+    }
     $zip = Join-Path $destination $filename
     [IO.Compression.ZipFile]::CreateFromDirectory($kit, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
     [IO.File]::WriteAllText("$zip.sha256", "$hash  $filename`n", $utf8)
+    if ($Net48) {
+        Copy-Item $zip,"$zip.sha256" "$root/Packages" -Force
+        $zip = Join-Path "$root/Packages" $filename
+    }
     Write-Host "$zip ($([math]::Round((Get-Item $zip).Length/1MB,1)) MiB)"
     Write-Host "SHA256 $hash"
 }
