@@ -7,7 +7,7 @@
 
 初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。
 
-別のPCで動作を確認する場合は [Windows 11 動作確認キット](Packages/Mahjong-v1.0.0-Windows11-Check.zip) を新しいフォルダーへ展開し、`Windows11Check.exe` を開く。付属AIで2半荘を自動実行し、結果を `Check-日時-識別子/Report.txt` に保存する。通常の対局には上記の単一EXE版だけでよい。[検証結果・再実行手順・ZIPの作成方法](Docs/Net48Feasibility.md)
+次回リリースから、GitHub Releases に添付するのは通常版ZIPのみ。動作確認キットは開発者が必要に応じて[ローカルで作成する](Docs/Net48Feasibility.md#別pcでの確認)。公開済みの [v1.0.0 動作確認キット](https://github.com/garahatirou/mahjong-ai/releases/download/v1.0.0/Mahjong-v1.0.0-Windows11-Check.zip) は引き続き利用できる。
 
 ## .NET 10 版（Windows x64）
 

@@ -22,6 +22,7 @@ if ($Test) {
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, "$work/起動 テスト")
     & "$work/起動 テスト/Windows11Check.exe" --auto
     if ($LASTEXITCODE) { throw 'Check kit test failed' }
-    Copy-Item $zip $packages -Force
 }
+# Keep the diagnostic ZIP in the ignored work directory, outside release assets.
+Write-Host "Local check kit: $zip"
 Get-FileHash $zip | Format-List

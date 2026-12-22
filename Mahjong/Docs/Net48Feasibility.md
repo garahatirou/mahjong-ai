@@ -44,9 +44,13 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 
 検査対象の実行ファイルのSHA-256は `A7CD44F26570D3FF4B6B208BB08513A58C9F0726092EA77718A52C4F17527D61`。通常配布ZIPと確認用キットに含まれる実行ファイルが一致することを確認した。
 
+### 次回以降の配布方針
+
+v1.0.0 の次のリリースから、Git 登録と GitHub Releases への添付は対象バージョンの通常版 `Mahjong-v<バージョン>-Windows11.zip` 1個に限定する。初回の切り替え時は `Packages` から旧版の確認キットを外す。公開済みの v1.0.0 タグとリリース添付ファイルは維持する。公開前に添付ファイル名と SHA-256 を通常版と照合する。
+
 ### 別PCでの確認
 
-1. [Windows 11 動作確認キット](../Packages/Mahjong-v1.0.0-Windows11-Check.zip) を書き込み可能な新しいフォルダーに展開する。同梱の `Mahjong.exe` は単一EXE配布版と同一。通常版のZIPを別に用意する必要はない。
+1. 下記の手順で作成した確認キット（[v1.0.0 公開版](https://github.com/garahatirou/mahjong-ai/releases/download/v1.0.0/Mahjong-v1.0.0-Windows11-Check.zip) も利用可） を書き込み可能な新しいフォルダーに展開する。同梱の `Mahjong.exe` は単一EXE配布版と同一。通常版のZIPを別に用意する必要はない。
 2. `Windows11Check.exe` をダブルクリックする。通常の対局設定画面を開いて閉じ、付属AI 4体で高速・局結果1秒・最終結果1秒の2半荘を自動実行する。終了まで画面を操作しない。
 3. 展開先に作成される `Check-日時-識別子` 内の `Report.txt` で判定を確認する。`Samples.csv` には半荘終了時の経過秒、プロセスのプライベートバイト、ハンドル数、スレッド数を記録する。設定と牌譜は確認ごとの専用フォルダーに保存する。
 
@@ -62,14 +66,14 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 .\Windows11Check.exe --games 60 --auto
 ```
 
-開発用の再作成と並列試験は `Mahjong` から実行する。いずれも現在の配布ZIPを使う。配布版の更新時は確認キットを再作成し、内蔵する照合用ハッシュと同梱EXEを同期する。
+開発用の再作成と並列試験は `Mahjong` から実行する。いずれも現在の配布ZIPを使う。別PCで検証する際は対象バージョンの通常版ZIPから確認キットを作成する。
 
 ```powershell
 .\Packaging\Net48\Build-CheckKit.ps1 -Test
 .\Packaging\Net48\Test-Endurance.ps1 -Count 500 -FirstSeed 5000 -Workers 6
 ```
 
-[キット作成スクリプト](../Packaging/Net48/Build-CheckKit.ps1) は `-Test` 指定時にZIPから再展開して検査し、成功後に配布用キットを更新する。[並列試験](../Packaging/Net48/Test-Endurance.ps1) はテストプログラムから配布版の `Mahjong.exe --host` を起動し、4席すべてに同じEXEを割り当てる。試験ごとに `Packaging/Net48/obj/cli-*` に結果を保存する。
+[キット作成スクリプト](../Packaging/Net48/Build-CheckKit.ps1) は `-Test` 指定時にZIPから再展開して検査し、結果を表示する。指定の有無にかかわらず、確認キットの出力先は Git 管理外の `Packaging/Net48/obj/kit-*/` のみ。実行時に表示される `Local check kit` のパスから取得する。[並列試験](../Packaging/Net48/Test-Endurance.ps1) はテストプログラムから配布版の `Mahjong.exe --host` を起動し、4席すべてに同じEXEを割り当てる。試験ごとに `Packaging/Net48/obj/cli-*` に結果を保存する。
 
 ## 第4段階　単一EXE化と容量削減
 
@@ -81,7 +85,7 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 
 Windows 11向けの[起動プログラム](../Packaging/Net48/SingleFile/Program.cs)に GUI、ホスト、両AI、依存ライブラリ、説明書、ライセンスを内蔵する。[Windows Compression API](https://learn.microsoft.com/ja-jp/windows/win32/cmpapi/using-the-compression-api-in-buffer-mode) の LZMS で可逆圧縮し、起動時にメモリ内で展開する。牌の画像と音源は変更していない。対局中もAIは1席ごとの独立プロセスで、同じEXEの起動引数で役割を分ける。標準入出力を直接UTF-8のストリームに接続して、GUI用EXEでもJSON通信できるようにした。
 
-PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -External` を実行する。開発に必要な環境は下記を参照。作成したZIPを日本語と空白を含むパスに展開し、以下を確認してから `Packages/Mahjong-v1.0.0-Windows11.zip` を更新する。続けて `./Packaging/Net48/Build-CheckKit.ps1 -Test` で同じEXEを含む確認キットを作成・検証し、両ZIPをGitで管理する。
+PowerShell 7.2以降で `Mahjong` から `.\Packaging\Net48\Probe.ps1 -Package -External` を実行する。開発に必要な環境は下記を参照。作成したZIPを日本語と空白を含むパスに展開し、以下を確認してから `Packages/Mahjong-v<バージョン>-Windows11.zip` を更新する。
 
 - EXE 1個から初期設定、画面の読み込み、効果音、使用許諾の読み出しが成功する。
 - 付属AI 4席で半荘と牌譜再生が成功する。GUIで1席を StrongAI に変更して再読込し、4席の接続、StrongAI 混成対局と再生が成功する。
