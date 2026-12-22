@@ -460,7 +460,15 @@ public sealed class Round
                 delta, pot = Pot, wareme = Wareme, wareme_delta = settlement.Delta, breakdown = settlement.Details }
             : new { type = "round_end", reason, details, scores, tenpai, revealed, nagashi, dealer_repeats = repeat, delta, pot = Pot };
         io.Broadcast(result);
-        io.Viewer?.RoundEnd(result);
+        // A rinshan win may precede the next UI snapshot. An immediate four-kan
+        // draw, on the other hand, ends before the last indicator is revealed.
+        if (io.Viewer is { } viewer)
+        {
+            var indicators = Indicators(0);
+            if (fourthPending && rules.draws.timing == KanTiming.Immediate)
+                indicators = indicators.Take(4).ToArray();
+            viewer.RoundEnd(result, indicators);
+        }
         return (repeat, draw, canStop);
     }
 }

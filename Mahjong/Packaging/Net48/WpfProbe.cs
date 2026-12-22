@@ -47,9 +47,9 @@ internal static class WpfProbe
             {
                 table.Update(state, kind, hands);
                 if (kind == "discard" && ++discards == 12) Render(window, 1360, 860, "table");
-            }, result =>
+            }, (result, indicators) =>
             {
-                table.Settle(JsonSerializer.SerializeToElement(result), () => { });
+                table.Settle(JsonSerializer.SerializeToElement(result), indicators, () => { });
                 if (rounds.Count <= 1) Render(window, 1360, 860, "result");
             });
             var end = game.Play(100, "gui", null, viewer);

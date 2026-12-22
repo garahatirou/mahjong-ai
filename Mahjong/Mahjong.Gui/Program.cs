@@ -253,13 +253,13 @@ sealed class GameWindow : Window
                 };
                 if (delay > 0) token.WaitHandle.WaitOne(delay);
                 token.ThrowIfCancellationRequested();
-            }, result =>
+            }, (result, indicators) =>
             {
                 var next = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var data = JsonSerializer.SerializeToElement(result);
                 Dispatcher.Invoke(() =>
                 {
-                    table.Settle(data, () => next.TrySetResult(true));
+                    table.Settle(data, indicators, () => next.TrySetResult(true));
                     string? reason = data.GetProperty("reason").GetString();
                     Sound.Play(TableSounds.ForResult(reason), speed, announce: reason is "ron" or "tsumo");
                 });

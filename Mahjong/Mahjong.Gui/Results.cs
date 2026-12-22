@@ -50,12 +50,26 @@ sealed partial class TableSurface
         return name.Length <= 6 ? name : $"プレイヤー{seat + 1}";
     }
 
+    void DrawResultIndicators()
+    {
+        Box(153, 217, 276, 238, "#0B2529", 14, "#425E51");
+        Row("ドラ表示牌", ResultIndicators, 246, Gold);
+        Row("裏ドラ表示牌", ResultUra, 354, Mint);
+        void Row(string label, string[] codes, double y, string color)
+        {
+            Text(label, 291, y, 17, color, true, true);
+            for (int i = 0; i < 5; i++)
+                TileImage(i < codes.Length ? codes[i] : "back", 291 + (i - 2) * 47, y + 49, 46);
+        }
+    }
+
     void Overlay()
     {
         hits.Clear();
         Box(0, 0, Width, Height, "#B2041418");
-        Box(264, 90, 832, 680, "#0E2C30", 20, "#76907A", 2);
-        Box(278, 104, 804, 652, "#0F3032", 14, "#425E51");
+        double extra = result != null ? 150 : 0;
+        Box(264 - extra, 90, 832 + 2 * extra, 680, "#0E2C30", 20, "#76907A", 2);
+        Box(278 - extra, 104, 804 + 2 * extra, 652, "#0F3032", 14, "#425E51");
         if (result != null || final != null)
         {
             SpeedControl(853, 151);
@@ -77,6 +91,8 @@ sealed partial class TableSurface
         {
             string label = Round.Label(data.GetProperty("reason").GetString(), data.GetProperty("details").GetArrayLength());
             Text(roundTitle + "    " + label, 680, 157, label.Length > 5 ? 21 : 30, Gold, true, true, true);
+            DrawResultIndicators();
+            dc.PushTransform(new System.Windows.Media.TranslateTransform(extra, 0));
             PaymentDetail[] parts = data.TryGetProperty("breakdown", out var split) ? split.Deserialize<PaymentDetail[]>()! : [];
             bool triple = data.GetProperty("details").GetArrayLength() == 3;
             int i = 0;
@@ -85,16 +101,14 @@ sealed partial class TableSurface
                 int seat = win.GetProperty("winner").GetInt32();
                 string value = ScoreText.Value(win, CountedMode);
                 int points = win.GetProperty("payments").EnumerateArray().Sum(p => p.GetInt32());
-                var ura = win.GetProperty("ura_indicators").Deserialize<string[]>()!;
                 int sticks = win.GetProperty("riichi_sticks").GetInt32();
                 string bonus = sticks == 0 ? "" : $"   供託受取 {sticks}本";
-                string hidden = ura.Length == 0 ? "" : "   裏表示 " + string.Join(" ", ura.Select(TileName));
                 bool single = data.GetProperty("details").GetArrayLength() == 1;
                 var part = parts.FirstOrDefault(p => p.winner == seat);
                 double y = single ? (part == null ? 250 : 211) : triple ? 194 + 99 * i : 210 + 146 * i;
                 i++;
-                string heading = part == null ? $"{PlayerName(seat)}     {value}     {points:N0} 点{bonus}{hidden}" :
-                    $"{PlayerName(seat)}　{value}{hidden}";
+                string heading = part == null ? $"{PlayerName(seat)}     {value}     {points:N0} 点{bonus}" :
+                    $"{PlayerName(seat)}　{value}";
                 Text(heading, 326, y, single ? 20 : 16, Cream, true, max: 710);
                 if (part != null)
                 {
@@ -142,15 +156,16 @@ sealed partial class TableSurface
                     { TileImage(code, x, y, showPayments ? 29 : 35); x += 35; }
                 }
             }
+            dc.Pop();
             if (data.TryGetProperty("wareme", out var marker))
             {
                 var w = marker.Deserialize<WaremeInfo>()!;
                 Text($"{PaymentName(w.seat!.Value)}　{(w.big ? "大割れ目" : "割れ目")} ×{w.multiplier}", 680, 643, 15, Gold, true, true);
-                var extra = data.GetProperty("wareme_delta").Deserialize<int[]>()!;
+                var waremeDelta = data.GetProperty("wareme_delta").Deserialize<int[]>()!;
                 for (int seat = 0; seat < 4; seat++)
-                    if (extra[seat] != 0) Text($"割れ目分 {extra[seat]:+#,0;-#,0}", 410 + 180 * seat, 620, 13, Gold, center: true);
+                    if (waremeDelta[seat] != 0) Text($"割れ目分 {waremeDelta[seat]:+#,0;-#,0}", 410 + 180 * seat, 620, 13, Gold, center: true);
             }
-            Line(319, 490, 1041, 490, "#587467");
+            Line(164, 490, 1196, 490, "#587467");
             for (int seat = 0; seat < 4; seat++)
             {
                 int delta = data.GetProperty("delta")[seat].GetInt32();

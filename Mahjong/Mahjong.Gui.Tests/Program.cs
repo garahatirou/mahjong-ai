@@ -200,7 +200,7 @@ static class GuiTests
             Check(speed == PlaySpeed.Fast, "fast speed");
             Render();
             Click("speed");
-        }, _ => { }) { Drawn = () => drawsHeard++ });
+        }, (_, _) => { }) { Drawn = () => drawsHeard++ });
         Check(watched > 0, "no spectator snapshots");
         var log = ReplayLog.Load(source.ReplayPath!);
         Check(drawsHeard > 0 && drawsHeard == log.Rows.Count(r => r.GetProperty("type").GetString() == "draw"),
@@ -253,11 +253,14 @@ static class GuiTests
             Check(s.self.seat == seat && s.self.drawn_tile == null, "private snapshot");
             table.Update(s, kind);
             Render();
-        }, data =>
+        }, (data, indicators) =>
         {
             bool next = false;
-            table.Settle(JsonSerializer.SerializeToElement(data), () => next = true);
+            table.Settle(JsonSerializer.SerializeToElement(data), indicators, () => next = true);
+            Check(indicators.Length is >= 1 and <= 5, "visible dora count");
+            Check(table.ResultUra.Length == 0 || table.ResultUra.Length == indicators.Length, "matching ura count");
             Render("result");
+            if (table.ResultUra.Length > 0) Render("result-riichi");
             PlaySpeed? speed = null;
             table.SpeedChanged = value => speed = value;
             Click("speed");
@@ -293,7 +296,12 @@ static class GuiTests
             extra["winner"] = (wins[0]!["winner"]!.GetValue<int>() + i) % 4;
             wins.Add(extra);
         }
-        table.Settle(JsonSerializer.SerializeToElement(triple), () => { });
+        wins[0]!["ura_indicators"] = new System.Text.Json.Nodes.JsonArray();
+        string[] hidden = ["5s", "2m", "1z", "7p", "8s"];
+        wins[1]!["ura_indicators"] = JsonSerializer.SerializeToNode(hidden);
+        wins[2]!["ura_indicators"] = new System.Text.Json.Nodes.JsonArray();
+        table.Settle(JsonSerializer.SerializeToElement(triple), ["3m", "7p", "4z", "8s", "5p"], () => { });
+        Check(table.ResultUra.SequenceEqual(hidden), "ura shared when only second winner declared riichi");
         Render("triple");
         Click("next");
         // Dealer discards 8p into 2233445566778p. 1p indicates two dora.
@@ -307,11 +315,12 @@ static class GuiTests
             int pos = 0;
             for (int i = 0; i < wall.Length; i++) wall[i] = reserved.TryGetValue(i, out var tile) ? tile : tiles[pos++];
             JsonElement end = default;
+            string[] shown = [];
             var io = new TableIO((_, msg) => msg is Request request
                 ? request.legal_actions.First(c => c.action is "ron" or "pass" || c.action == "discard" && c.tsumogiri)
                 : null, _ => { }, _ => false)
             {
-                Viewer = new TableViewer(0, (_, _, _) => { }, data => end = JsonSerializer.SerializeToElement(data))
+                Viewer = new TableViewer(0, (_, _, _) => { }, (data, indicators) => { end = JsonSerializer.SerializeToElement(data); shown = indicators; })
             };
             int[] balances = [25000,25000,25000,25000];
             var fixture = new Round(0, 1, 0, balances, wall, io, new RuleOptions { counted_yakuman = mode });
@@ -322,7 +331,8 @@ static class GuiTests
                 ScoreText.Yaku(detail).Contains("ドラ2翻") && balances.Sum() == 100000 &&
                 balances[1] == 25300 + total && fixture.Summary().Wins.Single().Points == total, "counted settlement and labels");
             table.CountedMode = mode;
-            table.Settle(end, () => { });
+            table.Settle(end, shown, () => { });
+            Check(table.ResultIndicators.SequenceEqual(new[] { "1p" }) && table.ResultUra.Length == 0, "non-riichi clears ura");
             Render(mode == CountedYakuman.Off ? "sanbaiman" : "counted");
             Click("next");
             if (mode == CountedYakuman.Off)
@@ -334,7 +344,7 @@ static class GuiTests
                 var win = combined.Summary().Wins.Single();
                 Check(win.Points == 96000 && win.Yaku.Contains("大車輪") && win.Yaku.Contains("人和"),
                     "local yakuman combination and best hand");
-                table.Settle(end, () => { });
+                table.Settle(end, shown, () => { });
                 Render("local-yakuman");
                 Click("next");
                 var info = new WaremeInfo(true, 1, 4, "dice", [3,3], big: true);
@@ -345,7 +355,7 @@ static class GuiTests
                 markedStats.Complete(actual, [marked.Summary()]);
                 Check(markedStats.Seats[1] is { WaremeRounds: 1, WaremeDelta: 72000, HighestReceived: 96000 }
                     && markedStats.Seats[1].Best!.Hand.Points == 24000, "wareme series totals");
-                table.Settle(end, () => { });
+                table.Settle(end, shown, () => { });
                 Render("wareme-result");
                 Click("next");
             }

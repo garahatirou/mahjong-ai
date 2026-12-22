@@ -73,10 +73,19 @@ sealed partial class TableSurface
         choose = submit;
     }
 
-    public void Settle(JsonElement summary, Action next)
+    internal string[] ResultIndicators { get; private set; } = [];
+    internal string[] ResultUra { get; private set; } = [];
+
+    public void Settle(JsonElement summary, string[] indicators, Action next)
     {
         ResetInput();
         result = summary;
+        ResultIndicators = indicators;
+        // All winners share the same wall. Only riichi winners disclose ura.
+        ResultUra = summary.GetProperty("details").EnumerateArray()
+            .Select(win => win.GetProperty("ura_indicators"))
+            .FirstOrDefault(row => row.GetArrayLength() > 0) is { ValueKind: JsonValueKind.Array } ura
+            ? ura.Deserialize<string[]>()! : [];
         proceed = next;
         ScheduleAutoAdvance();
     }

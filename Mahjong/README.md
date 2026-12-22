@@ -1,4 +1,6 @@
 # Mahjong 四人打ち麻雀
+
+開発版の局結果画面では、左側にドラ表示牌と裏ドラ表示牌を上下5枚ずつ表示する。槓で追加された表示牌も含み、未公開の牌は伏せる。裏ドラ表示牌は立直和了者がいる場合に限り公開し、複数ロンでも共通の1組を表示する。
 [GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.0) ・ [リリースノートとSHA-256](Docs/Release-v1.0.0.md)
 
 ## 参加者向け AI 開発キット（Windows 11）

@@ -1,5 +1,5 @@
 // GUI snapshots use the same seat filtering as module requests.
-public record TableViewer(int Seat, Action<State, string, string[][]?> Show, Action<object> RoundEnd)
+public record TableViewer(int Seat, Action<State, string, string[][]?> Show, Action<object, string[]> RoundEnd)
 {
     public Action? Drawn { get; init; }
 }
