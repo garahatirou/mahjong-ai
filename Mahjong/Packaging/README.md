@@ -6,10 +6,10 @@ PowerShell 7.2 以降で Mahjong フォルダーから実行する。通常版�
 
 ```powershell
 .\Packaging\Build-Kit.ps1 -Net48
-.\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
+.\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.1-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
 ```
 
-バージョン更新時はテスト対象のファイル名を変更する。参加者用ZIPはGitに保存し、通常版のGitHub Releases添付とは別に管理する。App と Config の位置関係を維持する。CLI は内蔵アセンブリとの名前の衝突を避けるため `Mahjong.Cli.exe` とする。
+バージョン更新時はテスト対象のファイル名を変更する。参加者用ZIPと照合用の .sha256 はGitに保存する。GitHub Releases には通常版と参加者用のZIPを添付し、両方のSHA-256を本文に記載する。App と Config の位置関係を維持する。CLI は内蔵アセンブリとの名前の衝突を避けるため `Mahjong.Cli.exe` とする。
 
 ## .NET 10 版
 

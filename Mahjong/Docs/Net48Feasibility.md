@@ -1,10 +1,20 @@
 # .NET Framework 4.8 移植検証
 
-## Windows 11 正式配布版 v1.0.0
+## Windows 11 正式配布版 v1.0.1
 
-[正式版ZIP](../Packages/Mahjong-v1.0.0-Windows11.zip) には `Mahjong.exe` だけを収録する。書き込み可能な新しいフォルダーに展開し、ダブルクリックする。初回に Config、Players、Results を作成する。以前の版の設定には別のEXE名が記録されているので、初めて単一EXE版を使うときは別フォルダーで設定する。初期設定は付属AI 4席で、「担当」から StrongAI も選べる。対局設定画面で F1 を押すと説明書とライセンスを表示する。
+[正式版ZIP](../Packages/Mahjong-v1.0.1-Windows11.zip) には `Mahjong.exe` だけを収録する。書き込み可能な新しいフォルダーに展開し、ダブルクリックする。初回に Config、Players、Results を作成する。以前の版の設定には別のEXE名が記録されているので、初めて単一EXE版を使うときは別フォルダーで設定する。初期設定は付属AI 4席で、「担当」から StrongAI も選べる。対局設定画面で F1 を押すと説明書とライセンスを表示する。
+
+### v1.0.1 の公開前試験
+
+通常版と参加者向けキットの `Mahjong.exe` は製品バージョン 1.0.1、SHA-256 はともに `4BF0C6C73516D1CBEEA7CFEF47B9F2144C045205264CA2C2BF2701C1EF8F3878`。[配布ZIPのSHA-256](Release-v1.0.1.md) も記録した。
+
+- GUIで11局・169操作を実行。立直和了とトリプルロンの描画を含む試験に合格し、ヘッダーを除く牌譜が一致した。
+- 通常版で4席の接続、StrongAIとの対局、牌譜再生に合格。Python・JavaScript・EXE 2席で1,698行が一致した。
+- 参加者向けキットでGUIの初期化、資料リンク、3言語の各8問と混成対局を検証した。
 
 ### v1.0.0 の公開前試験
+
+旧版は [v1.0.0 リリース](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.0) と [参加者用キットの登録時点](https://github.com/garahatirou/mahjong-ai/tree/77e7cfeea5d12f7d26bbf30c024aab3f8bf967c6/Mahjong/Packages) から取得できる。
 
 通常版と確認キットに含まれる `Mahjong.exe` はいずれも製品バージョン 1.0.0、SHA-256 は `A17ACDE0002EE584E6473554F139E591F312184C742235FE1A86F88B3B732B68`。[両ZIPのSHA-256](Release-v1.0.0.md) も記録した。
 
@@ -44,9 +54,9 @@ GUI試験は最初の牌譜作成から最後の書き込みまで約22分19秒�
 
 検査対象の実行ファイルのSHA-256は `A7CD44F26570D3FF4B6B208BB08513A58C9F0726092EA77718A52C4F17527D61`。通常配布ZIPと確認用キットに含まれる実行ファイルが一致することを確認した。
 
-### 次回以降の配布方針
+### v1.0.1 以降の配布方針
 
-v1.0.0 の次のリリースから、Git 登録と GitHub Releases への添付は対象バージョンの通常版 `Mahjong-v<バージョン>-Windows11.zip` 1個に限定する。初回の切り替え時は `Packages` から旧版の確認キットを外す。公開済みの v1.0.0 タグとリリース添付ファイルは維持する。公開前に添付ファイル名と SHA-256 を通常版と照合する。
+通常版と[参加者向けAI開発キット](../Packaging/README.md) のZIPをGitで管理し、GitHub Releases に添付する。両方の本体が同一であることを確認し、公開前に各ZIPのSHA-256を照合する。動作確認キットはローカル検証専用とし、公開済みの v1.0.0 タグと添付ファイルは維持する。
 
 ### 別PCでの確認
 

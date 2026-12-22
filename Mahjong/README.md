@@ -1,21 +1,21 @@
 # Mahjong 四人打ち麻雀
 
-開発版の局結果画面では、左側にドラ表示牌と裏ドラ表示牌を上下5枚ずつ表示する。槓で追加された表示牌も含み、未公開の牌は伏せる。裏ドラ表示牌は立直和了者がいる場合に限り公開し、複数ロンでも共通の1組を表示する。
-[GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.0) ・ [リリースノートとSHA-256](Docs/Release-v1.0.0.md)
+v1.0.1 の局結果画面では、左側にドラ表示牌と裏ドラ表示牌を上下5枚ずつ表示する。槓で追加された表示牌も含み、未公開の牌は伏せる。裏ドラ表示牌は立直和了者がいる場合に限り公開し、複数ロンでも共通の1組を表示する。
+[GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.1) ・ [リリースノートとSHA-256](Docs/Release-v1.0.1.md)
 
 ## 参加者向け AI 開発キット（Windows 11）
 
-[本体・サンプル・開発マニュアル一式](Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.0-Windows11.zip.sha256)
+[本体・サンプル・開発マニュアル一式](Packages/Mahjong-AI-Kit-v1.0.1-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.1-Windows11.zip.sha256)
 
 ZIPをすべて展開し、`Mahjong-AI-Kit/Start.html` を開く。正式版と同じ `App/Mahjong.exe` を参加者用のテストモードで起動できる。編集用の MyBotPy、MyBotJS、MyBotCs と、比較用の原本、JSON通信仕様、練習問題8件、牌譜再生用のコマンドを同梱。開発には使う言語に応じて Python 3、Node.js、.NET 10 SDK のいずれかを用意する。[作成・検証手順](Packaging/README.md)
 
-## Windows 11 正式配布版 v1.0.0
+## Windows 11 正式配布版 v1.0.1
 
-[四人打ち麻雀 v1.0.0 ZIP](Packages/Mahjong-v1.0.0-Windows11.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIでの対局に .NET 10 SDK は不要。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
+[四人打ち麻雀 v1.0.1 ZIP](Packages/Mahjong-v1.0.1-Windows11.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIでの対局に .NET 10 SDK は不要。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
 
 初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。
 
-次回リリースから、GitHub Releases に添付するのは通常版ZIPのみ。動作確認キットは開発者が必要に応じて[ローカルで作成する](Docs/Net48Feasibility.md#別pcでの確認)。公開済みの [v1.0.0 動作確認キット](https://github.com/garahatirou/mahjong-ai/releases/download/v1.0.0/Mahjong-v1.0.0-Windows11-Check.zip) は引き続き利用できる。
+動作確認キットは開発用に限定し、必要に応じて[ローカルで作成する](Docs/Net48Feasibility.md#別pcでの確認)。
 
 ## .NET 10 版（Windows x64）
 
