@@ -2,11 +2,14 @@
 
 ## v1.0.3 Windows 11 配布候補
 
-v1.0.2 の通常 EXE・DLL 構成を維持し、GUI とその設定・説明書をルートに、付属AI・対局ホスト・依存DLLを Lib に整理する。対局ルール、AI通信、牌譜の形式は変更しない。この版は Windows ビルド・動作検証およびセキュリティ確認が完了するまで配布候補とする。
+v1.0.2 の通常 EXE・DLL 構成を維持し、GUI とその設定・説明書をルートに、付属AI・対局ホスト・依存DLLを Lib に整理する。対局ルール、AI通信、牌譜の形式は変更しない。Windows CI のビルド・動作検証は成功済み。社内セキュリティ確認までは配布候補とする。
 
 通常版は ZIP 全体を新しい書き込み可能なフォルダーに展開し、Mahjong.Gui.exe を起動する。参加者キットは Start.html を開き、App/Mahjong.Gui.exe を起動する。付属 BasicAI・StrongAI・ホストは Lib 内の独立した EXE。EXE・DLL・設定を単独で移動しない。
 
-[リリース候補の説明](Docs/Release-v1.0.3.md) ／ [作成・検証手順](Packaging/README.md)
+- [通常版 v1.0.3 ZIP](Packages/Mahjong-v1.0.3-Windows11.zip) ／ [SHA-256](Packages/Mahjong-v1.0.3-Windows11.zip.sha256)
+- [AI 開発キット v1.0.3 ZIP](Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip.sha256)
+
+[検証結果](Packages/README-v1.0.3.md) ／ [リリース候補の説明](Docs/Release-v1.0.3.md) ／ [作成・検証手順](Packaging/README.md)
 
 v1.0.1 は Defender の検知報告を受けて配布を保留する。旧版の警告を無効化したり隔離ファイルを復元したりしない。
 

@@ -1,11 +1,8 @@
 局結果画面でドラ表示牌と裏ドラ表示牌を上下に並べて確認できるようになりました。
 
-## ダウンロード
+## 旧版の配布終了
 
-- **[通常版](https://github.com/garahatirou/mahjong-ai/releases/download/v1.0.1/Mahjong-v1.0.1-Windows11.zip)** で対局するには、展開後に `Mahjong.exe` を開きます。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIの利用に追加インストールは不要です。
-- **[参加者向けAI開発キット](https://github.com/garahatirou/mahjong-ai/releases/download/v1.0.1/Mahjong-AI-Kit-v1.0.1-Windows11.zip)** には同じ本体、Python・JavaScript・C# のサンプル、開発マニュアルと練習問題が入っています。フォルダー構成を保ったまますべて展開し、`Mahjong-AI-Kit/Start.html` を開いてください。開発言語に応じて Python 3、Node.js、.NET 10 SDK のいずれかを用意してください。
-
-どちらか一方を、書き込み可能な新しいフォルダーに展開してください。旧版の設定や牌譜は元のフォルダーに残しておけます。
+この文書は過去の変更履歴です。旧版の配布ZIPは使用せず、[v1.0.3 の配布候補と検証結果](../Packages/README-v1.0.3.md)を参照してください。
 
 ## 局結果画面の変更
 
