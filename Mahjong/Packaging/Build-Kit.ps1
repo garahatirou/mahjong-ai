@@ -33,11 +33,15 @@ try {
     if ($Net48) {
         $release = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup[0].Version
         $version = "Framework 4.8 / Mahjong v$release"
-        $basic = 'App/Mahjong.exe'
-        $compilerOptions = @('/define:NET48')
-        [IO.Compression.ZipFile]::ExtractToDirectory("$root/Packages/Mahjong-v$release-Windows11.zip", $out)
-        if ((Get-Item "$out/Mahjong.exe").VersionInfo.ProductVersion -ne $release) { throw 'Release version mismatch' }
-        Copy-KitFile "$out/Mahjong.exe" $basic
+        $basic = 'App/Lib/Mahjong.BasicAI.exe'
+        $sourceZip = "$root/Packages/Mahjong-v$release-Windows11.zip"
+        if ((Get-FileHash $sourceZip).Hash -ne ((Get-Content "$sourceZip.sha256" -Raw) -split '\s+')[0]) { throw 'Source ZIP checksum mismatch' }
+        [IO.Compression.ZipFile]::ExtractToDirectory($sourceZip, $out)
+        if ((Get-Item "$out/Mahjong.Gui.exe").VersionInfo.ProductVersion -ne $release) { throw 'Release version mismatch' }
+        foreach ($file in Get-ChildItem $out -File -Recurse) {
+            $relative = [IO.Path]::GetRelativePath($out, $file.FullName)
+            Copy-KitFile $file.FullName "App/$relative"
+        }
     } else {
         $dotnet = Split-Path (Get-Command dotnet.exe).Source
         [string[]]$runtimeArgs = if ($UseInstalledRuntime) { '-p:SelfContained=false' } else {
@@ -54,15 +58,15 @@ try {
         Copy-KitFile "$out/Mahjong.Gui.exe" 'App/Mahjong.Gui.exe'
         foreach ($name in 'LICENSE.txt','ThirdPartyNotices.txt') { Copy-KitFile "$dotnet/$name" "Runtime/$name" }
     }
-    # The optional command-line frontend uses the console supplied by Windows.
-    # A sibling Mahjong.Host.exe would shadow the assembly embedded in the Framework GUI.
-    $launcher = if ($Net48) { 'Mahjong.Cli.exe' } else { 'Mahjong.Host.exe' }
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ @compilerOptions "/out:$out\$launcher" "$pwd\Packaging\ConsoleHost.cs"
-    if ($LASTEXITCODE) { throw 'Console launcher build failed' }
-    Copy-KitFile "$out/$launcher" "App/$launcher"
+    $launcher = 'Mahjong.Host.exe'
+    if (!$Net48) {
+        & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ @compilerOptions "/out:$out\$launcher" "$pwd\Packaging\ConsoleHost.cs"
+        if ($LASTEXITCODE) { throw 'Console launcher build failed' }
+        Copy-KitFile "$out/$launcher" "App/$launcher"
+    }
     [void][IO.Directory]::CreateDirectory("$kit/Replays")
     Write-KitText 'Config/portable.flag' 'Portable'
-    $basicArgs = @('--basic-ai','--config','Config/basic.json')
+    $basicArgs = if ($Net48) { @('--config','Config/basic.json') } else { @('--basic-ai','--config','Config/basic.json') }
     if ($Organizer) {
         foreach ($folder in 'Players','Results') {
             [void][IO.Directory]::CreateDirectory("$kit/$folder")
@@ -118,8 +122,8 @@ try {
         # The developer manual also ships in the source tree. Adjust paths and setup steps for the prebuilt kit.
         foreach ($ext in 'md','html') {
             $guide = (Get-Content "Docs/AI-Guide.$ext" -Raw).Replace("`r`n","`n")
-            $guide = $guide.Replace('Mahjong.BasicAI/bin/Release/net10.0/Mahjong.BasicAI.exe','App/Mahjong.Gui.exe')
-            $guide = $guide.Replace('、2行目に ', '、3行目に ').Replace('1行目に ', '1行目に --basic-ai、2行目に ')
+            $guide = $guide.Replace('Mahjong.BasicAI/bin/Release/net10.0/Mahjong.BasicAI.exe',$basic)
+            if (!$Net48) { $guide = $guide.Replace('、2行目に ', '、3行目に ').Replace('1行目に ', '1行目に --basic-ai、2行目に ') }
             $guide = $guide.Replace('先ほどの2行の引数','引数2行（--config と Config/basic.json）')
             $guide = $guide.Replace('Mahjong.sln','Start.html').Replace('Mahjong.Gui/bin/Release/net10.0-windows/','App/')
             $guide = $guide.Replace('dotnet run --project Mahjong.Host -c Release --no-build -- ','.\App\Mahjong.Host.exe ')
@@ -139,11 +143,11 @@ try {
 
     if ($Net48) {
         foreach ($file in 'Start.html','README.md','Docs/AI-Guide.md','Docs/AI-Guide.html','Docs/ScriptAI.md','Docs/Replay.md') {
-            $body = (Get-Content "$kit/$file" -Raw).Replace('Mahjong.Gui.exe','Mahjong.exe')
-            $body = $body.Replace('Mahjong.Host.exe',$launcher)
+            $body = (Get-Content "$kit/$file" -Raw)
+            $body = $body.Replace('App\Mahjong.Host.exe','App\Lib\Mahjong.Host.exe').Replace('App/Mahjong.Host.exe','App/Lib/Mahjong.Host.exe')
             $body = $body.Replace('対局アプリと付属AIは .NET 10 を内蔵しています。','対局アプリと付属AIは Windows 11 標準の .NET Framework 4.8 以降で動作します。')
             $body = $body.Replace('初回起動時に一時フォルダーへ実行用ファイルを自動展開します。','')
-            $body = $body -replace '(?m)^- \[\.NET ライセンス\].*$', '- 本体の説明書とライセンスは対局設定画面で F1 を押して確認できます。'
+            $body = $body -replace '(?m)^- \[\.NET ライセンス\].*$', '- 本体の説明書とライセンスは App/Readme.txt と App/Notices/ に収録しています。'
             $body = $body.Replace('対局アプリと付属AIは準備済みです。','四人打ち麻雀 v' + $release + ' ／ 参加者向けテストモード。')
             $body = $body.Replace('Mahjong.BasicAI.Python/','MyBotPy/').Replace('Mahjong.BasicAI.JS/','MyBotJS/').Replace('Mahjong.BasicAI/Program.cs','MyBotCs/Program.cs')
             Write-KitText $file $body

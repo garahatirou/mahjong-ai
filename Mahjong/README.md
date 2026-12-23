@@ -1,21 +1,17 @@
 # Mahjong 四人打ち麻雀
 
-v1.0.1 の局結果画面では、左側にドラ表示牌と裏ドラ表示牌を上下5枚ずつ表示する。槓で追加された表示牌も含み、未公開の牌は伏せる。裏ドラ表示牌は立直和了者がいる場合に限り公開し、複数ロンでも共通の1組を表示する。
-[GitHub Releases](https://github.com/garahatirou/mahjong-ai/releases/tag/v1.0.1) ・ [リリースノートとSHA-256](Docs/Release-v1.0.1.md)
+## v1.0.3 Windows 11 配布候補
 
-## 参加者向け AI 開発キット（Windows 11）
+v1.0.2 の通常 EXE・DLL 構成を維持し、GUI とその設定・説明書をルートに、付属AI・対局ホスト・依存DLLを Lib に整理する。対局ルール、AI通信、牌譜の形式は変更しない。Windows CI のビルド・動作検証は成功済み。社内セキュリティ確認までは配布候補とする。
 
-[本体・サンプル・開発マニュアル一式](Packages/Mahjong-AI-Kit-v1.0.1-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.1-Windows11.zip.sha256)
+通常版は ZIP 全体を新しい書き込み可能なフォルダーに展開し、Mahjong.Gui.exe を起動する。参加者キットは Start.html を開き、App/Mahjong.Gui.exe を起動する。付属 BasicAI・StrongAI・ホストは Lib 内の独立した EXE。EXE・DLL・設定を単独で移動しない。
 
-ZIPをすべて展開し、`Mahjong-AI-Kit/Start.html` を開く。正式版と同じ `App/Mahjong.exe` を参加者用のテストモードで起動できる。編集用の MyBotPy、MyBotJS、MyBotCs と、比較用の原本、JSON通信仕様、練習問題8件、牌譜再生用のコマンドを同梱。開発には使う言語に応じて Python 3、Node.js、.NET 10 SDK のいずれかを用意する。[作成・検証手順](Packaging/README.md)
+- [通常版 v1.0.3 ZIP](Packages/Mahjong-v1.0.3-Windows11.zip) ／ [SHA-256](Packages/Mahjong-v1.0.3-Windows11.zip.sha256)
+- [AI 開発キット v1.0.3 ZIP](Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip) ／ [SHA-256](Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip.sha256)
 
-## Windows 11 正式配布版 v1.0.1
+[検証結果](Packages/README-v1.0.3.md) ／ [リリース候補の説明](Docs/Release-v1.0.3.md) ／ [作成・検証手順](Packaging/README.md)
 
-[四人打ち麻雀 v1.0.1 ZIP](Packages/Mahjong-v1.0.1-Windows11.zip) を書き込み可能な新しいフォルダーに展開し、**Mahjong.exe** を開く。Windows 11 標準の .NET Framework 4.8 以降で動作し、付属AIでの対局に .NET 10 SDK は不要。初回起動時に同じ場所へ Config、Players、Results を作成する。対局設定画面の F1 で説明書とライセンスを表示できる。
-
-初期設定は付属AI 4席。「担当」で人間（1席まで）、付属AI、StrongAI、外部モジュールを選べる。外部スクリプトには別途 Python 3 または Node.js が必要。動作確認では「本番」をオフにして「全席テスト」を実行する。
-
-動作確認キットは開発用に限定し、必要に応じて[ローカルで作成する](Docs/Net48Feasibility.md#別pcでの確認)。
+v1.0.1 は Defender の検知報告を受けて配布を保留する。旧版の警告を無効化したり隔離ファイルを復元したりしない。
 
 ## .NET 10 版（Windows x64）
 
@@ -117,7 +113,7 @@ dotnet run --no-build -c Release --project Mahjong.Gui -- Config/settings.json 1
 
 ## StrongAI と対局する
 
-4.8単一EXE版では「プレイヤー設定」で対象席の「担当」を「StrongAI」に変更する。ファイルと引数の指定は不要。
+4.8配布版では「プレイヤー設定」で対象席の「担当」を「StrongAI」に変更する。ファイルと引数の指定は不要。
 
 「プレイヤー設定」で好きな席を「外部モジュール」にし、「参照…」で [Mahjong.StrongAI.exe](Mahjong.StrongAI/bin/Release/net10.0/Mahjong.StrongAI.exe) を選ぶ。引数は空欄でよい。自分で打つ場合は別の1席を「人間」にする。別フォルダーに持ち出す場合は、EXEと同じ場所のDLL・JSONも一緒にコピーする。実行には .NET 10 ランタイムを使う。
 

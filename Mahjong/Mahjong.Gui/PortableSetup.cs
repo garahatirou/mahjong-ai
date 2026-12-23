@@ -6,17 +6,44 @@ namespace Mahjong.Gui;
 static class PortableSetup
 {
     public static readonly bool SingleFile = AppContext.TryGetSwitch("Mahjong.SingleFile", out var single) && single;
-    public static readonly string[] StrongArguments = ["--strong-ai"];
+    public static readonly string[] StrongArguments = SingleFile ? ["--strong-ai"] : [];
+    public static string StrongModule { get; private set; } = "";
+    public static bool HasStrong => SingleFile || (StrongModule.Length != 0 && File.Exists(StrongModule));
 #if NETFRAMEWORK
     public static readonly string[] Arguments = SingleFile
         ? ["--basic-ai", "--config", "Config/basic.json"] : ["--config", "Config/basic.json"];
     static string PlayerExe => SingleFile
-        ? Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly()!.Location) : "Mahjong.BasicAI.exe";
+        ? Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly()!.Location) : PackagedExe("Mahjong.BasicAI.exe");
 #else
     public static readonly string[] Arguments = ["--basic-ai", "--config", "Config/basic.json"];
     static string PlayerExe => Path.GetFileName(Environment.ProcessPath!);
 #endif
-    public static string Module { get; private set; } = SingleFile ? "Mahjong.exe" : "App/Mahjong.Gui.exe";
+#if NETFRAMEWORK
+    static string PackagedExe(string name) => File.Exists(Path.Combine(AppContext.BaseDirectory, "Lib", name))
+        ? "Lib/" + name : name;
+    public static string Module { get; private set; } = SingleFile ? "Mahjong.exe" : "App/" + PlayerExe;
+#else
+    public static string Module { get; private set; } = "App/Mahjong.Gui.exe";
+#endif
+
+    static string StrongExe =>
+#if NETFRAMEWORK
+        PackagedExe("Mahjong.StrongAI.exe");
+#else
+        "Mahjong.StrongAI.exe";
+#endif
+
+    public static Func<string>? Help()
+    {
+        if (SingleFile) return AppDomain.CurrentDomain.GetData("Mahjong.Help") as Func<string>;
+#if NETFRAMEWORK
+        string folder = AppContext.BaseDirectory;
+        string readme = Path.Combine(folder, "Readme.txt");
+        if (File.Exists(readme)) return () => File.ReadAllText(readme) + Environment.NewLine +
+            string.Join(Environment.NewLine, Directory.GetFiles(Path.Combine(folder, "Notices"), "*.txt").OrderBy(x => x).Select(x => File.ReadAllText(x)));
+#endif
+        return null;
+    }
 
     public static void Prepare()
     {
@@ -26,12 +53,14 @@ static class PortableSetup
         {
             Directory.SetCurrentDirectory(folder.Parent.FullName);
             Module = "App/" + PlayerExe;
+            StrongModule = SingleFile ? Module : "App/" + StrongExe;
             return;
         }
 
         // A standalone copy starts as an organizer. Never replace saved settings.
         Directory.SetCurrentDirectory(folder.FullName);
         Module = PlayerExe;
+        StrongModule = SingleFile ? Module : StrongExe;
         Directory.CreateDirectory("Config");
         Directory.CreateDirectory("Players");
         Directory.CreateDirectory("Results");

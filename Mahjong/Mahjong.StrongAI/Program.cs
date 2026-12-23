@@ -2,7 +2,11 @@ using System.Text;
 using System.Text.Json;
 
 if (!AppContext.TryGetSwitch("Mahjong.SingleFile", out var embedded) || !embedded)
-    Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+{
+    // Read redirected UTF-8 streams explicitly; consume an optional initial BOM.
+    Console.SetIn(new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false), true));
+    Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+}
 var safety = new RiichiSafety();
 var rules = RuleOptions.Default;
 while (Console.ReadLine() is string line)
