@@ -16,7 +16,7 @@ Push-Location (Join-Path $check 'Mahjong-AI-Kit')
 try {
     if ((Get-ChildItem Replays -Force) -or (Test-Path Config/gui.json)) { throw 'Unexpected user data' }
     $files = @(Get-ChildItem -File -Recurse -Force)
-    if ($files | Where-Object { $_.Extension -in '.pdb','.pyc','.log' -or $_.Name -match 'StrongAI|\.Tests\.' }) { throw 'Unexpected files' }
+    if ($files | Where-Object { $_.Extension -in '.pdb','.pyc','.log' -or $_.Name -match '\.Tests\.' }) { throw 'Unexpected files' }
     foreach ($doc in $files | Where-Object Extension -In '.md','.html') {
         $body = Get-Content -LiteralPath $doc.FullName -Raw
         foreach ($match in [regex]::Matches($body,'(?:href="|\]\()([^")#]+)')) {
@@ -38,8 +38,9 @@ try {
         }
         Write-Host "8 decisions matched: $exe"
     }
-    $app = if (Test-Path App/Mahjong.exe) { '.\App\Mahjong.exe' } else { '.\App\Mahjong.Gui.exe' }
-    if ($app -eq '.\App\Mahjong.exe') {
+    $multi = Test-Path App/Mahjong.BasicAI.exe
+    $app = '.\App\Mahjong.Gui.exe'
+    if ($multi) {
         $gui = Start-Process -FilePath (Resolve-Path $app).Path -ArgumentList '--prepare' -WindowStyle Hidden -PassThru -RedirectStandardError "$check/gui-error.txt"
         if (!$gui.WaitForExit(30000)) { $gui.Kill(); throw 'GUI setup timeout' }
         if ($gui.ExitCode -ne 0 -or (Test-Path App/Config) -or (Test-Path Config/organizer.flag)) {
@@ -47,8 +48,9 @@ try {
         }
         Write-Host 'Participant GUI setup passed.'
     }
-    Test-Responses $app @('--basic-ai','--config','Config/basic.json')
-    $hostExe = if (Test-Path App/Mahjong.Cli.exe) { '.\App\Mahjong.Cli.exe' } else { '.\App\Mahjong.Host.exe' }
+    if ($multi) { Test-Responses '.\App\Mahjong.BasicAI.exe' @('--config','Config/basic.json') }
+    else { Test-Responses $app @('--basic-ai','--config','Config/basic.json') }
+    $hostExe = '.\App\Mahjong.Host.exe'
     function Test-Game($config, $seed) {
         & $hostExe $config $seed | Select-Object -Last 1 | Out-Host
         if ($LASTEXITCODE) { throw "Match failed: $config" }

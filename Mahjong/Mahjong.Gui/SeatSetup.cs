@@ -28,7 +28,7 @@ sealed partial class SeatSetup : Window
     public SeatSetup(string source, string destination, bool organizer = false)
     {
         InitializeComponent();
-        if (PortableSetup.SingleFile && AppDomain.CurrentDomain.GetData("Mahjong.Help") is Func<string> help)
+        if (PortableSetup.Help() is Func<string> help)
         {
             PreviewKeyDown += (_, e) =>
             {
@@ -74,7 +74,7 @@ sealed partial class SeatSetup : Window
             outputHeading.Text = "運営記録（牌譜・成績・設定）";
             replayDirectory.ToolTip = "書き込み可能な既存フォルダーを指定してください。";
         }
-        if (PortableSetup.SingleFile)
+        if (File.Exists("Config/portable.flag"))
             Title += "  v" + typeof(SeatSetup).Assembly.GetName().Version!.ToString(3);
         AddOption(speed, "標準", "standard", original.play_speed);
         AddOption(speed, "中速", "medium", original.play_speed);
@@ -205,7 +205,7 @@ sealed partial class SeatSetup : Window
             FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
         identity.Children.Add(wind);
         var name = new TextBox { Text = player.name ?? "" };
-        string[] roles = PortableSetup.SingleFile
+        string[] roles = PortableSetup.HasStrong
             ? ["人間", "付属AI", "外部モジュール", "StrongAI"] : ["人間", "付属AI", "外部モジュール"];
         var type = new ComboBox { ItemsSource = roles };
         AddField(1, "プレイヤー名", name);
@@ -229,7 +229,7 @@ sealed partial class SeatSetup : Window
 
         bool basic = player.module == Bundled && (player.arguments ?? []).SequenceEqual(BasicArgs) ||
             player.module == PortableSetup.Module && (player.arguments ?? []).SequenceEqual(PortableSetup.Arguments);
-        bool strong = PortableSetup.SingleFile && player.module == PortableSetup.Module &&
+        bool strong = PortableSetup.HasStrong && player.module == PortableSetup.StrongModule &&
             (player.arguments ?? []).SequenceEqual(PortableSetup.StrongArguments);
         type.SelectedIndex = string.IsNullOrWhiteSpace(player.module) ? 0 : basic ? 1 : strong ? 3 : 2;
         var extra = new StackPanel { Margin = new Thickness(0,8,0,0) };
@@ -301,7 +301,7 @@ sealed partial class SeatSetup : Window
             string? display = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
             if (type.SelectedIndex == 0) return new SeatConfig(player.seat, null, [], display);
             if (type.SelectedIndex == 3)
-                return new SeatConfig(player.seat, PortableSetup.Module, PortableSetup.StrongArguments, display);
+                return new SeatConfig(player.seat, PortableSetup.StrongModule, PortableSetup.StrongArguments, display);
             if (type.SelectedIndex == 1)
                 return File.Exists("Config/portable.flag")
                     ? new SeatConfig(player.seat, PortableSetup.Module, PortableSetup.Arguments, display)
