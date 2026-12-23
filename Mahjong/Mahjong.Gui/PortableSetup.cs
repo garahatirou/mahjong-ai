@@ -13,15 +13,24 @@ static class PortableSetup
     public static readonly string[] Arguments = SingleFile
         ? ["--basic-ai", "--config", "Config/basic.json"] : ["--config", "Config/basic.json"];
     static string PlayerExe => SingleFile
-        ? Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly()!.Location) : "Mahjong.BasicAI.exe";
+        ? Path.GetFileName(System.Reflection.Assembly.GetEntryAssembly()!.Location) : PackagedExe("Mahjong.BasicAI.exe");
 #else
     public static readonly string[] Arguments = ["--basic-ai", "--config", "Config/basic.json"];
     static string PlayerExe => Path.GetFileName(Environment.ProcessPath!);
 #endif
 #if NETFRAMEWORK
-    public static string Module { get; private set; } = SingleFile ? "Mahjong.exe" : "App/Mahjong.BasicAI.exe";
+    static string PackagedExe(string name) => File.Exists(Path.Combine(AppContext.BaseDirectory, "Lib", name))
+        ? "Lib/" + name : name;
+    public static string Module { get; private set; } = SingleFile ? "Mahjong.exe" : "App/" + PlayerExe;
 #else
     public static string Module { get; private set; } = "App/Mahjong.Gui.exe";
+#endif
+
+    static string StrongExe =>
+#if NETFRAMEWORK
+        PackagedExe("Mahjong.StrongAI.exe");
+#else
+        "Mahjong.StrongAI.exe";
 #endif
 
     public static Func<string>? Help()
@@ -44,14 +53,14 @@ static class PortableSetup
         {
             Directory.SetCurrentDirectory(folder.Parent.FullName);
             Module = "App/" + PlayerExe;
-            StrongModule = SingleFile ? Module : "App/Mahjong.StrongAI.exe";
+            StrongModule = SingleFile ? Module : "App/" + StrongExe;
             return;
         }
 
         // A standalone copy starts as an organizer. Never replace saved settings.
         Directory.SetCurrentDirectory(folder.FullName);
         Module = PlayerExe;
-        StrongModule = SingleFile ? Module : "Mahjong.StrongAI.exe";
+        StrongModule = SingleFile ? Module : StrongExe;
         Directory.CreateDirectory("Config");
         Directory.CreateDirectory("Players");
         Directory.CreateDirectory("Results");

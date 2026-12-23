@@ -1,7 +1,7 @@
 name: Windows 11 package validation
 on:
   push:
-    branches: [release/v1.0.2-multifile]
+    branches: [release/v1.0.3-layout]
     paths-ignore:
       - 'Mahjong/Packages/**'
   workflow_dispatch:
@@ -33,14 +33,14 @@ jobs:
       - name: Build participant kit
         run: .\Packaging\Build-Kit.ps1 -Net48
       - name: Verify extracted kit and three AI languages
-        run: .\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.2-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
+        run: .\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
       - name: Upload validated build candidates (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: Mahjong-v1.0.2-build-candidates
+          name: Mahjong-v1.0.3-build-candidates
           if-no-files-found: error
           path: |
-            Mahjong/Packages/Mahjong-v1.0.2-Windows11.zip
-            Mahjong/Packages/Mahjong-v1.0.2-Windows11.zip.sha256
-            Mahjong/Packages/Mahjong-AI-Kit-v1.0.2-Windows11.zip
-            Mahjong/Packages/Mahjong-AI-Kit-v1.0.2-Windows11.zip.sha256
+            Mahjong/Packages/Mahjong-v1.0.3-Windows11.zip
+            Mahjong/Packages/Mahjong-v1.0.3-Windows11.zip.sha256
+            Mahjong/Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip
+            Mahjong/Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip.sha256

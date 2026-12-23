@@ -33,7 +33,7 @@ try {
     if ($Net48) {
         $release = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup[0].Version
         $version = "Framework 4.8 / Mahjong v$release"
-        $basic = 'App/Mahjong.BasicAI.exe'
+        $basic = 'App/Lib/Mahjong.BasicAI.exe'
         $sourceZip = "$root/Packages/Mahjong-v$release-Windows11.zip"
         if ((Get-FileHash $sourceZip).Hash -ne ((Get-Content "$sourceZip.sha256" -Raw) -split '\s+')[0]) { throw 'Source ZIP checksum mismatch' }
         [IO.Compression.ZipFile]::ExtractToDirectory($sourceZip, $out)
@@ -144,7 +144,7 @@ try {
     if ($Net48) {
         foreach ($file in 'Start.html','README.md','Docs/AI-Guide.md','Docs/AI-Guide.html','Docs/ScriptAI.md','Docs/Replay.md') {
             $body = (Get-Content "$kit/$file" -Raw)
-            $body = $body.Replace('Mahjong.Host.exe',$launcher)
+            $body = $body.Replace('App\Mahjong.Host.exe','App\Lib\Mahjong.Host.exe').Replace('App/Mahjong.Host.exe','App/Lib/Mahjong.Host.exe')
             $body = $body.Replace('対局アプリと付属AIは .NET 10 を内蔵しています。','対局アプリと付属AIは Windows 11 標準の .NET Framework 4.8 以降で動作します。')
             $body = $body.Replace('初回起動時に一時フォルダーへ実行用ファイルを自動展開します。','')
             $body = $body -replace '(?m)^- \[\.NET ライセンス\].*$', '- 本体の説明書とライセンスは App/Readme.txt と App/Notices/ に収録しています。'

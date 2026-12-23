@@ -1,12 +1,12 @@
 # Mahjong 四人打ち麻雀
 
-## v1.0.2 Windows 11 配布候補
+## v1.0.3 Windows 11 配布候補
 
-v1.0.1 の独自単一EXE方式を廃止し、.NET Framework 4.8 の通常の EXE・DLL 構成に変更する。対局ルール、AI通信、牌譜の形式は変更しない。この版は Windows ビルド・動作検証およびセキュリティ確認が完了するまで配布候補とする。
+v1.0.2 の通常 EXE・DLL 構成を維持し、GUI とその設定・説明書をルートに、付属AI・対局ホスト・依存DLLを Lib に整理する。対局ルール、AI通信、牌譜の形式は変更しない。この版は Windows ビルド・動作検証およびセキュリティ確認が完了するまで配布候補とする。
 
-通常版は ZIP 全体を新しい書き込み可能なフォルダーに展開し、Mahjong.Gui.exe を起動する。参加者キットは Start.html を開き、App/Mahjong.Gui.exe を起動する。付属 BasicAI・StrongAI・ホストは独立した EXE。EXE や DLL を単独で移動しない。
+通常版は ZIP 全体を新しい書き込み可能なフォルダーに展開し、Mahjong.Gui.exe を起動する。参加者キットは Start.html を開き、App/Mahjong.Gui.exe を起動する。付属 BasicAI・StrongAI・ホストは Lib 内の独立した EXE。EXE・DLL・設定を単独で移動しない。
 
-[リリース候補の説明](Docs/Release-v1.0.2.md) ／ [作成・検証手順](Packaging/README.md)
+[リリース候補の説明](Docs/Release-v1.0.3.md) ／ [作成・検証手順](Packaging/README.md)
 
 v1.0.1 は Defender の検知報告を受けて配布を保留する。旧版の警告を無効化したり隔離ファイルを復元したりしない。
 

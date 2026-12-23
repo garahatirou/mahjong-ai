@@ -34,6 +34,34 @@ foreach ($name in 'Mahjong.Gui','Mahjong.BasicAI','Mahjong.Host','Mahjong.Strong
     $exe = "$stage/$name.exe"
     if (!(Test-Path $exe) -or (Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw "Version mismatch: $name" }
 }
+# Keep the GUI and its own configuration at the root. All other managed
+# assemblies and executable modules retain their names under Lib.
+$libName = 'Lib'
+$libDir = Join-Path $stage $libName
+[void][IO.Directory]::CreateDirectory($libDir)
+Get-ChildItem $stage -File | Where-Object {
+    $_.Extension -in '.dll','.exe','.config' -and $_.Name -notin 'Mahjong.Gui.exe','Mahjong.Gui.exe.config'
+} | Move-Item -Destination $libDir
+# Preserve generated binding redirects/startup settings and add standard CLR probing.
+$configPath = Join-Path $stage 'Mahjong.Gui.exe.config'
+$config = [xml](Get-Content -LiteralPath $configPath -Raw)
+$runtime = $config.SelectSingleNode('/configuration/runtime')
+if (!$runtime) { $runtime = $config.CreateElement('runtime'); [void]$config.DocumentElement.AppendChild($runtime) }
+$ns = 'urn:schemas-microsoft-com:asm.v1'
+$manager = [Xml.XmlNamespaceManager]::new($config.NameTable)
+$manager.AddNamespace('asm', $ns)
+$binding = $runtime.SelectSingleNode('asm:assemblyBinding', $manager)
+if (!$binding) { $binding = $config.CreateElement('assemblyBinding', $ns); [void]$runtime.AppendChild($binding) }
+$probing = $binding.SelectSingleNode('asm:probing', $manager)
+if (!$probing) { $probing = $config.CreateElement('probing', $ns); [void]$binding.AppendChild($probing) }
+$existing = @($probing.GetAttribute('privatePath').Split(';') | Where-Object { $_ })
+$probing.SetAttribute('privatePath', ((@($existing) + $libName | Select-Object -Unique) -join ';'))
+$config.Save($configPath)
+if ((Get-ChildItem $stage -File -Filter '*.dll') -or
+    (Get-ChildItem $stage -File -Filter '*.exe' | Where-Object Name -ne 'Mahjong.Gui.exe')) { throw 'Unexpected root assemblies' }
+foreach ($name in 'Mahjong.BasicAI','Mahjong.Host','Mahjong.StrongAI') {
+    if (!(Test-Path "$libDir/$name.exe") -or !(Test-Path "$libDir/$name.exe.config")) { throw "Missing module: $name" }
+}
 $zip = "$BuildRoot/Mahjong-v$version-Windows11.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 $test = "$BuildRoot/配布 テスト"
@@ -44,18 +72,18 @@ if ($gui.ExitCode -ne 0) { throw "Setup failed: $($gui.ExitCode)" }
 Push-Location $test
 try {
     $settings = Get-Content Config/settings.json -Raw | ConvertFrom-Json
-    if ($settings.players.Count -ne 4 -or ($settings.players | Where-Object { $_.module -ne 'Mahjong.BasicAI.exe' -or $_.arguments[0] -ne '--config' })) { throw 'Unexpected seats' }
+    if ($settings.players.Count -ne 4 -or ($settings.players | Where-Object { $_.module -ne 'Lib/Mahjong.BasicAI.exe' -or $_.arguments[0] -ne '--config' })) { throw 'Unexpected seats' }
     function Test-Game($file, $seed, $folder) {
-        & ./Mahjong.Host.exe $file $seed --replay-dir $folder | Out-Host
+        & ./Lib/Mahjong.Host.exe $file $seed --replay-dir $folder | Out-Host
         if ($LASTEXITCODE) { throw "Match failed: $file" }
         $replay = (Get-ChildItem $folder -Filter '*.jsonl').FullName
         if ((Get-Content $replay -Tail 1 | ConvertFrom-Json).status -ne 'completed') { throw 'Incomplete match' }
-        & ./Mahjong.Host.exe --replay $replay --summary | Out-Host
+        & ./Lib/Mahjong.Host.exe --replay $replay --summary | Out-Host
         if ($LASTEXITCODE) { throw 'Replay failed' }
         return $replay
     }
     $baseline = Test-Game Config/settings.json 100 Results
-    $settings.players[0].module = 'Mahjong.StrongAI.exe'
+    $settings.players[0].module = 'Lib/Mahjong.StrongAI.exe'
     $settings.players[0].arguments = @()
     $settings | ConvertTo-Json -Depth 10 | Set-Content Config/strong.json -Encoding utf8NoBOM
     $null = Test-Game Config/strong.json 2000 Strong

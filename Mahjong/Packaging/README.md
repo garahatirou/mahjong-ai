@@ -1,13 +1,13 @@
 # 配布パッケージの作成
 
-## Windows 11 v1.0.2（.NET Framework 4.8）
+## Windows 11 v1.0.3（.NET Framework 4.8）
 
-Windows x64、PowerShell 7.2 以降、.NET 10 SDK を使用する。Mahjong フォルダーから実行する。通常版は独立した EXE・DLL をそのまま ZIP に格納する。参加者用キットは同じ通常版を App に収録する。旧単一EXEは流用しない。
+Windows x64、PowerShell 7.2 以降、.NET 10 SDK を使用する。Mahjong フォルダーから実行する。通常版は GUI とその設定をルートに置き、付属AI・ホスト・依存DLLを Lib に格納する。標準の .NET Framework probing 設定を使う。参加者用キットは同じ通常版を App に収録する。旧単一EXEは流用しない。
 
 ```powershell
 .\Packaging\Net48\Probe.ps1 -Package
 .\Packaging\Build-Kit.ps1 -Net48
-.\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.2-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
+.\Packaging\Test-Kit.ps1 -Archive Packages/Mahjong-AI-Kit-v1.0.3-Windows11.zip -Python (Get-Command python.exe).Source -Node (Get-Command node.exe).Source
 ```
 
 両方の ZIP と SHA-256 ファイルを Packages に出力する。配布前に Windows 実機で GUI、対局・牌譜、AI 接続、セキュリティ製品の検査を行う。未検証の ZIP は公開リリースに添付しない。

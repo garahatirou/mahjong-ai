@@ -38,7 +38,15 @@ try {
         }
         Write-Host "8 decisions matched: $exe"
     }
-    $multi = Test-Path App/Mahjong.BasicAI.exe
+    $multi = Test-Path App/Lib/Mahjong.BasicAI.exe
+    if ($multi) {
+        if ((Get-ChildItem App -File -Filter '*.dll') -or (Get-ChildItem App -File -Filter '*.exe' | Where-Object Name -ne 'Mahjong.Gui.exe')) { throw 'Unexpected root assemblies in kit' }
+        $stock = Get-Content Config/settings.json -Raw | ConvertFrom-Json
+        if ($stock.players | Where-Object { $_.module -ne 'App/Lib/Mahjong.BasicAI.exe' }) { throw 'Wrong bundled AI paths' }
+        foreach ($name in 'Mahjong.BasicAI','Mahjong.Host','Mahjong.StrongAI') {
+            if (!(Test-Path "App/Lib/$name.exe") -or !(Test-Path "App/Lib/$name.exe.config")) { throw "Missing $name" }
+        }
+    }
     $app = '.\App\Mahjong.Gui.exe'
     if ($multi) {
         $gui = Start-Process -FilePath (Resolve-Path $app).Path -ArgumentList '--prepare' -WindowStyle Hidden -PassThru -RedirectStandardError "$check/gui-error.txt"
@@ -48,9 +56,9 @@ try {
         }
         Write-Host 'Participant GUI setup passed.'
     }
-    if ($multi) { Test-Responses '.\App\Mahjong.BasicAI.exe' @('--config','Config/basic.json') }
+    if ($multi) { Test-Responses '.\App\Lib\Mahjong.BasicAI.exe' @('--config','Config/basic.json') }
     else { Test-Responses $app @('--basic-ai','--config','Config/basic.json') }
-    $hostExe = '.\App\Mahjong.Host.exe'
+    $hostExe = if ($multi) { '.\App\Lib\Mahjong.Host.exe' } else { '.\App\Mahjong.Host.exe' }
     function Test-Game($config, $seed) {
         & $hostExe $config $seed | Select-Object -Last 1 | Out-Host
         if ($LASTEXITCODE) { throw "Match failed: $config" }
