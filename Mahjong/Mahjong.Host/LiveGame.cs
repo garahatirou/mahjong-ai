@@ -15,6 +15,7 @@ public sealed class LiveGame(Settings settings)
     public Action<string>? Started { get; set; }
     public Action<string>? Faulted { get; init; }
     public Action<Match, Round>? RoundFinished { get; init; }
+    public Func<SeatConfig, IPlayerModule>? PlayerModuleFactory { get; init; }
 
     public MatchResult Play(int seed, string replayDir, Func<object, Choice?>? human, TableViewer? viewer = null, bool optionalReplay = false)
     {
@@ -25,7 +26,7 @@ public sealed class LiveGame(Settings settings)
         ReplayPath = log.Path;
         var humanSeat = HumanSeat;
         var bots = settings.players.Where(p => p.seat != humanSeat)
-            .ToDictionary(p => p.seat, _ => new Module(settings.response_timeout_ms));
+            .ToDictionary(p => p.seat, p => PlayerModuleFactory?.Invoke(p) ?? new Module(settings.response_timeout_ms));
         if (ReplayPath != null) Started?.Invoke(ReplayPath);
         var match = new Match(seed, settings.rules);
         const string ruleset = Match.Ruleset;

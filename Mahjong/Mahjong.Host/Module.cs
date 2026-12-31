@@ -57,12 +57,19 @@ public record Settings(string mode, int response_timeout_ms, SeatConfig[] player
         return settings with { players = players };
     }
 }
-sealed class ModuleFailure(string code, string message) : Exception(message)
+public sealed class ModuleFailure(string code, string message) : Exception(message)
 {
     public string Code { get; } = code;
 }
 
-sealed class Module : IDisposable
+public interface IPlayerModule : IDisposable
+{
+    void Start(SeatConfig config, bool captureErrors = false);
+    Choice? Exchange(object message, CancellationToken cancellation = default);
+    void Finish(object end);
+}
+
+sealed class Module : IPlayerModule
 {
     readonly Process process = new();
     readonly int timeout;

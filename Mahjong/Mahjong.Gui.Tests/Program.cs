@@ -35,6 +35,12 @@ static class GuiTests
             return;
         }
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (args is ["--export-suits", var directory])
+        {
+            try { ExportSuitTiles(directory); }
+            finally { app.Shutdown(); }
+            return;
+        }
         if (args is ["--single-file", var output])
         {
             AppContext.SetSwitch("Mahjong.SingleFile", true);
@@ -52,6 +58,29 @@ static class GuiTests
         var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongGui-{Guid.NewGuid():N}"));
         try { Play(folder.FullName); }
         finally { folder.Delete(true); app.Shutdown(); }
+    }
+
+    static void ExportSuitTiles(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var blank = new BitmapImage(new Uri(Path.GetFullPath("mahjong-tiles/tiles/5z.png")));
+        blank.Freeze();
+        foreach (char suit in "ps")
+        foreach (char rank in "0123456789")
+        {
+            if (rank == '1' && suit == 's') continue; // The bird tile already uses the original PNG.
+            string code = $"{rank}{suit}";
+            var face = SuitFace.Draw(code, blank);
+            var visual = new DrawingVisual();
+            using (var drawing = visual.RenderOpen()) drawing.DrawImage(face, new Rect(0, 0, 216, 300));
+            var bitmap = new RenderTargetBitmap(216, 300, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var output = File.Create(Path.Combine(directory, $"{code}.png"));
+            encoder.Save(output);
+            Console.WriteLine(code);
+        }
     }
 
     static IEnumerable<T> Find<T>(DependencyObject root)
