@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mahjong.AndroidApp;
 
-internal sealed class ResultPresentation(Func<string, ImageSource> tileSource)
+internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, Func<int, string> playerName)
 {
     static readonly Color Cream = Color.FromArgb("#FFF4D8");
     static readonly Color Gold = Color.FromArgb("#F3CC7A");
@@ -18,7 +18,7 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource)
 
     static VerticalStackLayout Page() => new() { Spacing = 8, Padding = new Thickness(12, 7), MaximumWidthRequest = 960, HorizontalOptions = LayoutOptions.Fill };
 
-    static string Name(int seat) => GamePage.PlayerName(seat);
+    string Name(int seat) => playerName(seat);
 
     View TileRow(IEnumerable<string> concealed, IEnumerable<TableMeld>? melds = null, string? last = null)
     {

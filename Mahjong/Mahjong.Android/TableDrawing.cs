@@ -17,8 +17,10 @@ internal sealed class TableDrawing : IDrawable
     float scale = 1, width, height;
     public float DisplayTileWidth => TileWidth * scale;
     public float DisplayTileHeight => TileHeight * scale;
+    public Func<int, string> PlayerName { get; set; } = seat => seat == 0 ? "あなた" : $"AI {seat}";
     public Dictionary<string, Microsoft.Maui.Graphics.IImage> Images { get; } = [];
     public State? State { get; set; }
+    public string[][]? RevealedHands { get; set; }
     public string[]? Result { get; set; }
     public HashSet<int> LegalTiles { get; set; } = [];
     public int? SelectedTile { get; set; }
@@ -29,6 +31,7 @@ internal sealed class TableDrawing : IDrawable
     public void Clear()
     {
         State = null;
+        RevealedHands = null;
         Result = null;
         LegalTiles.Clear();
         SelectedTile = null;
@@ -85,7 +88,10 @@ internal sealed class TableDrawing : IDrawable
             canvas.Rotate(-90 * seat, cx, riverCy);
             River(canvas, player, cx, riverCy + distance, side ? 4 : 3, state.turn_seat == seat && (LastEvent == "discard" || state.target != null));
             canvas.RestoreState();
-            var title = $"{"東南西北"[(seat - dealer + 4) % 4]}  {GamePage.PlayerName(seat)}  {player.score:N0}";
+            string name = PlayerName(seat);
+            int[] elements = System.Globalization.StringInfo.ParseCombiningCharacters(name);
+            if (elements.Length > 9) name = name[..elements[8]] + "…";
+            var title = $"{"東南西北"[(seat - dealer + 4) % 4]}  {name}  {player.score:N0}";
             bool ready = player.riichi || player.riichi_pending;
             switch (seat)
             {
@@ -118,7 +124,11 @@ internal sealed class TableDrawing : IDrawable
     static void PlayerLabel(ICanvas canvas, string title, float x, float y, float width, bool active, bool ready)
     {
         Box(canvas, x, y, width, 26, ready ? RiichiRed : active ? Color.FromArgb("#89723A") : Color.FromArgb("#123F3B"), 5);
-        Text(canvas, ready ? title + " リーチ" : title, x, y, width, 26, ready ? 14 : 16, Colors.White);
+        string label = ready ? title + " リーチ" : title;
+        float size = ready ? 14 : 16;
+        float measured = canvas.GetStringSize(label, Microsoft.Maui.Graphics.Font.Default, size).Width;
+        if (measured > width - 6) size *= (width - 6) / measured;
+        Text(canvas, label, x, y, width, 26, size, Colors.White);
     }
 
     void River(ICanvas canvas, Player player, float cx, float y, int rowCapacity, bool latest)
@@ -155,10 +165,11 @@ internal sealed class TableDrawing : IDrawable
     void Opponent(ICanvas canvas, Player player, float cx, float cy, float space, float rotation)
     {
         // Pack complete melds and concealed tiles into rows without shrinking any tiles.
-        var groups = new List<(TableMeld? Meld, float Span)>();
-        for (int i = 0; i < player.concealed_count; i++) groups.Add((null, TileWidth + TileGap));
-        foreach (var meld in player.melds) groups.Add((meld, MeldWidth(meld) + 6));
-        List<List<(TableMeld? Meld, float Span)>> rows = [[]];
+        var groups = new List<(TableMeld? Meld, string Code, float Span)>();
+        var codes = RevealedHands == null ? Enumerable.Repeat("back", player.concealed_count) : RevealedHands[player.seat];
+        foreach (string code in codes) groups.Add((null, code, TileWidth + TileGap));
+        foreach (var meld in player.melds) groups.Add((meld, "", MeldWidth(meld) + 6));
+        List<List<(TableMeld? Meld, string Code, float Span)>> rows = [[]];
         float used = 0;
         foreach (var group in groups)
         {
@@ -178,7 +189,7 @@ internal sealed class TableDrawing : IDrawable
             float y = cy - row * (TileHeight + 4);
             foreach (var group in rows[row])
             {
-                if (group.Meld == null) DrawTile(canvas, "back", x, y, false);
+                if (group.Meld == null) DrawTile(canvas, group.Code, x, y, false);
                 else DrawMeld(canvas, group.Meld, player.seat, x + 6, y);
                 x += group.Span;
             }

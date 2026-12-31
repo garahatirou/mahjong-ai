@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>四人麻雀</ApplicationTitle>
     <ApplicationId>jp.mahjong.ai</ApplicationId>
-    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>6</ApplicationVersion>
+    <ApplicationDisplayVersion>1.4.0</ApplicationDisplayVersion>
+    <ApplicationVersion>8</ApplicationVersion>
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
@@ -19,7 +19,7 @@
     <DefineConstants>$(DefineConstants);MAHJONG_EMBEDDED</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <MauiIcon Include="Resources/AppIcon/appicon.png" ForegroundFile="Resources/AppIcon/mahjong_tile.png" BaseSize="128,128" ForegroundScale="0.65" Color="#17634F" />
+    <MauiIcon Include="Resources/AppIcon/appicon.png" ForegroundFile="Resources/AppIcon/mahjong_tile.png" BaseSize="128,128" ForegroundScale="1.0" Color="#17634F" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="../Mahjong.Core/Mahjong.Core.csproj" />
     <ProjectReference Include="../Mahjong.Protocol/Mahjong.Protocol.csproj" />

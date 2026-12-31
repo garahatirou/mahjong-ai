@@ -13,7 +13,7 @@ internal sealed class MatchCheckpoint
     int cursor;
 
     sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint);
-    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null);
+    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null);
 
     MatchCheckpoint(string path, SavedMatch saved)
     {
@@ -24,12 +24,13 @@ internal sealed class MatchCheckpoint
     public int Seed => saved.Seed;
     public string?[] Modules => saved.Modules ?? new string?[3];
     public RuleOptions Rules => saved.Rules ?? RuleOptions.Default;
+    public string[] Names => saved.Names ?? Enumerable.Range(1, 3).Select(i => $"AI {i}").ToArray();
     public bool IsReplaying => cursor < saved.Steps.Count;
 
-    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null)
+    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null, string[]? names = null)
     {
         rules?.Validate();
-        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules));
+        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules, names));
         checkpoint.Save();
         return checkpoint;
     }
@@ -38,7 +39,8 @@ internal sealed class MatchCheckpoint
     {
         var saved = JsonSerializer.Deserialize<SavedMatch>(File.ReadAllText(path))
             ?? throw new InvalidDataException("保存された対局がありません。");
-        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null || saved.Modules is { Length: not 3 })
+        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null || saved.Modules is { Length: not 3 } ||
+            saved.Names is { Length: not 3 } || saved.Names?.Any(string.IsNullOrWhiteSpace) == true)
             throw new InvalidDataException("保存された対局の形式が現在のバージョンと一致しません。");
         saved.Rules?.Validate();
         return new MatchCheckpoint(path, saved);

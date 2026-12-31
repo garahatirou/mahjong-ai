@@ -20,12 +20,14 @@ internal sealed class GamePage : ContentPage
     readonly Grid titlePanel = new() { BackgroundColor = Color.FromArgb("#17634F") };
     readonly Button newMatch = new() { Text = "対局開始", IsEnabled = false, BackgroundColor = Color.FromArgb("#E9CB84"), TextColor = Color.FromArgb("#102A2F"), MinimumWidthRequest = 148 };
     readonly Button resumeMatch = new() { Text = "続きから", IsEnabled = false, BackgroundColor = Color.FromArgb("#E9CB84"), TextColor = Color.FromArgb("#102A2F"), MinimumWidthRequest = 148 };
-    readonly Button configureAI = new() { Text = "AI設定", BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White };
+    readonly Button configureAI = new() { Text = "AI管理", BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White };
     readonly Button configureRules = new() { Text = "対局設定", BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White };
+    readonly Button replayHistory = new() { Text = "牌譜管理", BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White, IsEnabled = false };
     readonly Label ruleSummary = new() { FontSize = 16, TextColor = Color.FromArgb("#F3CC7A"), HorizontalTextAlignment = TextAlignment.Center };
     RuleOptions configuredRules = LoadRules();
-    readonly Label aiSummary = new() { FontSize = 12, TextColor = Color.FromArgb("#FFF4D8"), HorizontalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation };
-    readonly string?[] aiModules = Enumerable.Range(1, 3).Select(i => Preferences.Default.Get<string?>($"ai-module-{i}", null)).ToArray();
+    readonly Label aiSummary = new() { FontSize = 12, TextColor = Color.FromArgb("#FFF4D8"), HorizontalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation, MaximumWidthRequest = 440 };
+    AiSeatSetting[] aiSettings = AiSeatSetting.Load();
+    string[] matchNames = Enumerable.Range(1, 3).Select(AiSeatSetting.DefaultName).ToArray();
     readonly string[] titleCodes = ["1m", "7p", "7s", "7z"];
     readonly Image[] titleTiles = new Image[4];
     readonly string checkpointPath = Path.Combine(FileSystem.AppDataDirectory, "current-match.json");
@@ -41,6 +43,7 @@ internal sealed class GamePage : ContentPage
     public GamePage()
     {
         BackgroundColor = Color.FromArgb("#0B292E");
+        table.PlayerName = PlayerName;
         board = new GraphicsView { Drawable = table };
         board.EndInteraction += (_, e) =>
         {
@@ -100,15 +103,23 @@ internal sealed class GamePage : ContentPage
         var buttons = new HorizontalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 10 };
         buttons.Children.Add(resumeMatch);
         buttons.Children.Add(newMatch);
-        buttons.Children.Add(configureAI);
-        buttons.Children.Add(configureRules);
-        configureAI.Clicked += async (_, _) => await ConfigureAI();
+        var management = new HorizontalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 8 };
+        management.Add(configureAI);
+        management.Add(configureRules);
+        management.Add(replayHistory);
+        replayHistory.Clicked += async (_, _) => await OpenReplayHistory();
+        configureAI.Clicked += async (_, _) => await Navigation.PushModalAsync(new AiManagementPage(aiSettings, configuredRules, settings =>
+        {
+            AiSeatSetting.Save(settings);
+            aiSettings = settings;
+            UpdateTitleButtons();
+        }));
         configureRules.Clicked += async (_, _) => await Navigation.PushModalAsync(new MatchSettingsPage(configuredRules, rules =>
         {
             configuredRules = rules;
             Preferences.Default.Set("match-rules", JsonSerializer.Serialize(rules));
             UpdateTitleButtons();
-        }));
+        }, aiSettings.Select(s => s.Name).ToArray()));
         newMatch.Clicked += async (_, _) =>
         {
             if (active != null) return;
@@ -116,18 +127,19 @@ internal sealed class GamePage : ContentPage
             await Play(false);
         };
         resumeMatch.Clicked += async (_, _) => { if (active == null) await Play(true); };
-        var contents = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, Spacing = 8 };
+        var contents = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, Spacing = 6 };
         contents.Children.Add(tiles);
         contents.Children.Add(new Label { Text = "四 人 麻 雀", FontSize = 34, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#FFF4D8"), HorizontalTextAlignment = TextAlignment.Center });
         contents.Children.Add(ruleSummary);
         contents.Children.Add(aiSummary);
         contents.Children.Add(buttons);
+        contents.Children.Add(management);
         titlePanel.Add(new Border
         {
             HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center,
             BackgroundColor = Color.FromArgb("#0B3033"), Stroke = Color.FromArgb("#C6A760"), StrokeThickness = 2,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(18) },
-            Padding = new Thickness(28, 14), Content = contents
+            Padding = new Thickness(28, 10), Content = contents
         });
     }
 
@@ -170,10 +182,26 @@ internal sealed class GamePage : ContentPage
         newMatch.Text = hasSave ? "新しい対局" : "対局開始";
         resumeMatch.IsVisible = hasSave;
         newMatch.IsEnabled = resumeMatch.IsEnabled = table.Images.Count == 38;
-        aiSummary.Text = string.Join("　", aiModules.Select((module, i) => $"AI {i + 1}：{(module == null ? "内蔵" : Path.GetFileName(module))}"));
+        replayHistory.IsEnabled = table.Images.Count == 38;
+        aiSummary.Text = string.Join("　", aiSettings.Select(s => $"{s.Name}：{(s.Module == null ? "内蔵" : "Python")}"));
         string format = configuredRules.east_only ? "東風戦" : "東南戦";
         ruleSummary.Text = $"{(configuredRules.m_league ? "Mリーグ方式" : "標準方式")}　{format}";
         if (active == null) status.Text = "人間1人・AI3人　" + format;
+    }
+
+    async Task OpenReplayHistory()
+    {
+        if (active != null) return;
+        int? hiddenSeed = null;
+        bool completedOnly = false;
+        if (File.Exists(checkpointPath))
+        {
+            try { hiddenSeed = MatchCheckpoint.Load(checkpointPath).Seed; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            { completedOnly = true; }
+        }
+        await Navigation.PushModalAsync(new ReplayHistoryPage(table.Images,
+            code => ImageSource.FromStream(() => new MemoryStream(tileAssets[code])), hiddenSeed, completedOnly));
     }
 
     static RuleOptions LoadRules()
@@ -188,55 +216,6 @@ internal sealed class GamePage : ContentPage
         }
         catch (JsonException) { return RuleOptions.Default; }
         catch (InvalidDataException) { return RuleOptions.Default; }
-    }
-
-    async Task ConfigureAI()
-    {
-        try
-        {
-            string[] seats = aiModules.Select((module, i) => $"AI {i + 1}　{(module == null ? "内蔵 BasicAI" : Path.GetFileName(module))}").ToArray();
-            string? selected = await DisplayActionSheetAsync("対局者を選択", "戻る", null, seats);
-            int index = Array.IndexOf(seats, selected);
-            if (index < 0) return;
-            string? kind = await DisplayActionSheetAsync($"AI {index + 1}", "戻る", null, "内蔵 BasicAI", "Pythonファイルを選択（.py / .zip）", "Python BasicAI（サンプル）");
-            switch (kind)
-            {
-                case "内蔵 BasicAI":
-                    aiModules[index] = null;
-                    Preferences.Default.Remove($"ai-module-{index + 1}");
-                    break;
-                case "Pythonファイルを選択（.py / .zip）":
-                    var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Python AI（.py / .zip）" });
-                    if (file == null) return;
-                    await using (var input = await file.OpenReadAsync())
-                        aiModules[index] = await ImportAI(input, file.FileName);
-                    Preferences.Default.Set($"ai-module-{index + 1}", aiModules[index]!);
-                    break;
-                case "Python BasicAI（サンプル）":
-                    await using (var input = await FileSystem.OpenAppPackageFileAsync("python/basic-ai.zip"))
-                        aiModules[index] = await ImportAI(input, "basic-ai.zip");
-                    Preferences.Default.Set($"ai-module-{index + 1}", aiModules[index]!);
-                    break;
-                default: return;
-            }
-            UpdateTitleButtons();
-        }
-        catch (Exception ex) { await DisplayAlertAsync("AI設定", ex.Message, "閉じる"); }
-    }
-
-    static async Task<string> ImportAI(Stream input, string filename)
-    {
-        filename = Path.GetFileName(filename);
-        string extension = Path.GetExtension(filename).ToLowerInvariant();
-        if (extension is not (".py" or ".zip")) throw new InvalidDataException(".py または .zip を選択してください。");
-        using var bytes = new MemoryStream();
-        await input.CopyToAsync(bytes);
-        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.ToArray()));
-        string directory = Path.Combine(FileSystem.AppDataDirectory, "ai", hash);
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, Path.GetFileNameWithoutExtension(filename) + extension);
-        await File.WriteAllBytesAsync(path, bytes.ToArray());
-        return path;
     }
 
     void ShowTitle()
@@ -291,13 +270,15 @@ internal sealed class GamePage : ContentPage
             using var config = await FileSystem.OpenAppPackageFileAsync("basic.json");
             using var json = await JsonDocument.ParseAsync(config, cancellationToken: token);
             var strategy = json.RootElement.GetProperty("strategy").Clone();
-            checkpoint = restore ? MatchCheckpoint.Load(checkpointPath) : MatchCheckpoint.Create(checkpointPath, MatchSeed.Next(), (string?[])aiModules.Clone(), configuredRules);
+            checkpoint = restore ? MatchCheckpoint.Load(checkpointPath) : MatchCheckpoint.Create(checkpointPath, MatchSeed.Next(),
+                aiSettings.Select(s => s.Module).ToArray(), configuredRules, aiSettings.Select(s => s.Name).ToArray());
             string?[] modules = checkpoint.Modules;
+            matchNames = checkpoint.Names;
             if (modules.Any(m => m != null)) await PythonRuntime.PrepareAsync(token);
-            SeatConfig[] players = [new(0, null, [], "あなた"), .. Enumerable.Range(1, 3).Select(i => new SeatConfig(i, modules[i - 1] ?? "embedded:BasicAI", [], $"AI {i}"))];
+            SeatConfig[] players = [new(0, null, [], "あなた"), .. Enumerable.Range(1, 3).Select(i => new SeatConfig(i, modules[i - 1] ?? "embedded:BasicAI", [], PlayerName(i)))];
             var settings = new Settings("test", 5000, players) { rules = checkpoint.Rules };
             var rounds = new List<RoundSummary>();
-            var presentation = new ResultPresentation(code => ImageSource.FromStream(() => new MemoryStream(tileAssets[code])));
+            var presentation = new ResultPresentation(code => ImageSource.FromStream(() => new MemoryStream(tileAssets[code])), PlayerName);
             var game = new LiveGame(settings) { PlayerModuleFactory = config => modules[config.seat - 1] is string script
                 ? new PythonModule(script, settings.response_timeout_ms, checkpoint, token) : new EmbeddedModule(strategy),
                 RoundFinished = (_, round) => rounds.Add(round.Summary()) };
@@ -548,7 +529,7 @@ internal sealed class GamePage : ContentPage
         };
     }
 
-    internal static string PlayerName(int seat) => seat == 0 ? "あなた" : $"AI {seat}";
+    string PlayerName(int seat) => seat == 0 ? "あなた" : matchNames[seat - 1];
 
     void PlaySound(string kind)
     {

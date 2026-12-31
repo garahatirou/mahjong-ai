@@ -24,6 +24,18 @@ if (args.FirstOrDefault() == "--android-settings")
     EmbeddedTests.RunAndroidSettings(args.ElementAtOrDefault(1));
     return;
 }
+if (args is ["--android-ai"])
+{
+    EmbeddedTests.CheckAiManagement();
+    ModuleTests.CheckConnections();
+    return;
+}
+if (args.FirstOrDefault() == "--android-replay")
+{
+    ReplayTests.CheckAndroidTimeline(args.ElementAtOrDefault(1));
+    ReplayTests.Run();
+    return;
+}
 #endif
 if (args.FirstOrDefault() is "--stress" or "--stress-rules" or "--stress-single")
 {

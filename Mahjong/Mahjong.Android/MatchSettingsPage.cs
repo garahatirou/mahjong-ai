@@ -6,13 +6,15 @@ internal sealed class MatchSettingsPage : ContentPage
     static readonly Color Gold = Color.FromArgb("#F3CC7A");
     readonly VerticalStackLayout fields = new() { Spacing = 5, Padding = new Thickness(15, 4) };
     readonly ScrollView scroll;
+    readonly string[] playerNames;
     readonly Label error = new() { TextColor = Color.FromArgb("#FFAE9D"), FontSize = 13 };
     RuleOptions rules;
     int category;
 
-    public MatchSettingsPage(RuleOptions initial, Action<RuleOptions> save)
+    public MatchSettingsPage(RuleOptions initial, Action<RuleOptions> save, string[] aiNames)
     {
         rules = initial;
+        playerNames = ["あなた", .. aiNames];
         BackgroundColor = Color.FromArgb("#0B292E");
         scroll = new ScrollView { Content = fields };
         var tabs = new HorizontalStackLayout { Spacing = 6, Padding = new Thickness(10, 4) };
@@ -145,7 +147,7 @@ internal sealed class MatchSettingsPage : ContentPage
             case 6:
                 Choose("割れ目", (int)rules.wareme.mode, i => rules = rules with { wareme = rules.wareme with { mode = (WaremeMode)i } }, "なし", "割れ目（2倍）", "大割れ目（2倍・4倍）", "常時4倍");
                 Choose("決定方法", (int)rules.wareme.method, i => rules = rules with { wareme = rules.wareme with { method = (WaremeMethod)i } }, "サイコロ", "完全ランダム", "プレイヤー指定");
-                Choose("対象プレイヤー", rules.wareme.seat, i => rules = rules with { wareme = rules.wareme with { seat = i } }, "あなた", "AI 1", "AI 2", "AI 3");
+                Choose("対象プレイヤー", rules.wareme.seat, i => rules = rules with { wareme = rules.wareme with { seat = i } }, playerNames);
                 Toggle("親が変わるまで割れ目維持", rules.wareme.keep, v => rules = rules with { wareme = rules.wareme with { keep = v } });
                 Toggle("本場への倍率適用", rules.wareme.apply_honba, v => rules = rules with { wareme = rules.wareme with { apply_honba = v } });
                 Toggle("流し満貫への倍率適用", rules.wareme.apply_nagashi, v => rules = rules with { wareme = rules.wareme with { apply_nagashi = v } });

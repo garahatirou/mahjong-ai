@@ -75,6 +75,48 @@ static class ReplayTests
         return rows;
     }
 
+    public static void CheckAndroidTimeline(string? fixturePath = null)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"MahjongReplayCatalog-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var rows = Generate(RuleOptions.Default with { east_only = true });
+            var header = JsonNode.Parse(rows[0])!;
+            header["settings"]!["players"]![1]!["name"] = "検証AI";
+            rows[0] = header.ToJsonString();
+            string path = Path.Combine(directory, "20261231-123456-0000001-193.jsonl");
+            File.WriteAllLines(path, rows);
+            string aborted = Path.Combine(directory, "20261231-123457-0000001-194.jsonl");
+            var abortHeader = JsonNode.Parse(rows[0])!;
+            abortHeader["seed"] = 194;
+            File.WriteAllLines(aborted, [abortHeader.ToJsonString(), JsonSerializer.Serialize(new
+            {
+                type = "match_end", status = "aborted", reason = "検証用中断", scores = new[] { 25000, 25000, 25000, 25000 }, pot = 0, round = 0, honba = 0
+            })]);
+            File.WriteAllText(Path.Combine(directory, "partial.jsonl"), rows[0] + "\n");
+            File.WriteAllText(Path.Combine(directory, "broken.jsonl"), "invalid json\n");
+            var history = ReplayCatalog.List(directory);
+            Check(history.Entries.Length == 2 && history.Entries[0].Seed == 194 && history.IncompleteCount == 1 && history.UnreadableCount == 1, "catalog sorting and incomplete records");
+            var entry = history.Entries.Single(e => e.Completed);
+            Check(entry.EastOnly && entry.Names[1] == "検証AI" && entry.Standings.Length == 4 && entry.RoundCount > 0, "catalog metadata");
+            Check(ReplayCatalog.List(directory, 193).Entries.All(e => e.Seed != 193) && ReplayCatalog.List(directory, completedOnly: true).Entries.Length == 1, "resumable match hidden");
+            var log = ReplayLog.Load(path);
+            var frames = ReplayTimeline.Build(log);
+            var first = frames[0].Board!;
+            Check(frames[0].RoundStart && first.Hands.All(h => h.Length == 13) && first.State.players.All(p => p.river.Count == 0), "visual initial hands");
+            var draw = frames.First(f => f.Text.Contains("ツモ") && f.Board?.State.self.drawn_tile != null).Board!;
+            Check(draw.Hands[0].Length == 14 && draw.State.self.hand.Length == 13 && first.Hands[0].Length == 13, "draw and independent snapshot");
+            Check(frames.Any(f => f.Board?.State.players.Any(p => p.river.Count != 0) == true) && frames.Any(f => f.Result?.GetProperty("type").GetString() == "round_end"), "visual river and round result");
+            Check(frames[^1].Text.Contains("検証AI") && frames[^1].Result?.GetProperty("status").GetString() == "completed", "visual final names");
+            Check(frames.Count(f => f.RoundStart) == entry.RoundCount && ReplayTimeline.Build(ReplayLog.Load(aborted)).Single().Result?.GetProperty("status").GetString() == "aborted", "round navigation and aborted replay");
+            Check(File.ReadLines(path).SequenceEqual(rows), "replay remains unchanged");
+            if (fixturePath != null) File.Copy(path, fixturePath, overwrite: true);
+            Console.WriteLine("Android replay: catalog, hidden ongoing match, complete/aborted timeline, snapshots, player names and source preservation passed");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     public static void Run()
     {
         var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"MahjongReplay-{Guid.NewGuid():N}"));

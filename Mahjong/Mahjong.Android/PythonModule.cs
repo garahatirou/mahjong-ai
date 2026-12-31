@@ -6,13 +6,14 @@ using System.Text.Json;
 namespace Mahjong.AndroidApp;
 
 // A distinct CPython subinterpreter per seat keeps imported modules and globals separate.
-internal sealed class PythonModule(string path, int timeout, MatchCheckpoint checkpoint, CancellationToken token) : IPlayerModule
+internal sealed class PythonModule(string path, int timeout, MatchCheckpoint? checkpoint, CancellationToken token) : IPlayerModule
 {
     int seat;
     bool started;
 
     public void Start(SeatConfig config, bool captureErrors = false)
     {
+        token.ThrowIfCancellationRequested();
         seat = config.seat;
         PythonRuntime.Call("start", seat, path, timeout / 1000.0);
         started = true;
@@ -23,13 +24,15 @@ internal sealed class PythonModule(string path, int timeout, MatchCheckpoint che
         token.ThrowIfCancellationRequested();
         cancellation.ThrowIfCancellationRequested();
         string? response = PythonRuntime.Call("receive", seat, JsonSerializer.Serialize(message));
+        token.ThrowIfCancellationRequested();
+        cancellation.ThrowIfCancellationRequested();
         if (message is not Request request) return null;
         // Replay the messages to restore module state, but preserve the decision actually made before interruption.
-        if (checkpoint.ReplayChoice(request) is Choice recorded) return recorded;
+        if (checkpoint?.ReplayChoice(request) is Choice recorded) return recorded;
         Choice choice;
         try { choice = Module.ParseResponse(response ?? "null", request); }
         catch (JsonException ex) { throw new ModuleFailure("invalid_json", ex.Message); }
-        checkpoint.RecordChoice(request, choice);
+        checkpoint?.RecordChoice(request, choice);
         return choice;
     }
 

@@ -8,18 +8,18 @@ public static class ModuleTest
     sealed class Completed : Exception { }
 
     public static ModuleTestResult Run(SeatConfig player, RuleOptions rules, int timeout,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default, Func<IPlayerModule>? factory = null)
     {
         var timer = Stopwatch.StartNew();
         Task<string>? diagnostic = null;
         string code, message;
         try
         {
-            using var bot = new Module(timeout);
+            using var bot = factory?.Invoke() ?? new Module(timeout);
             cancellation.ThrowIfCancellationRequested();
             rules.Validate();
             bot.Start(player, captureErrors: true);
-            diagnostic = bot.ReadDiagnostics();
+            if (bot is Module process) diagnostic = process.ReadDiagnostics();
             int[] scores = [25000, 25000, 25000, 25000];
             bot.Exchange(LiveGame.StartMessage(player.seat, rules, scores), cancellation);
             int replies = 0;
@@ -29,7 +29,13 @@ public static class ModuleTest
                 if (seat != player.seat)
                     return data is Request request ? Match.Substitute(request) : null;
                 var reply = bot.Exchange(data, cancellation);
-                if (reply != null && ++replies == 2) throw new Completed();
+                cancellation.ThrowIfCancellationRequested();
+                if (data is Request current)
+                {
+                    if (reply == null) throw new ModuleFailure("invalid_response", "行動要求に応答がありません。");
+                    if (!current.legal_actions.Any(a => a.id == reply.id)) throw new ModuleFailure("illegal_action", $"Unknown action_id {reply.id}");
+                    if (++replies == 2) throw new Completed();
+                }
                 return reply;
             }
 

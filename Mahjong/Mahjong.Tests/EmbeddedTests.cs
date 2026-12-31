@@ -41,6 +41,58 @@ static class EmbeddedTests
     }
 
 #if !NETFRAMEWORK
+    public static void CheckAiManagement()
+    {
+        using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
+        var strategy = config.RootElement.GetProperty("strategy").Clone();
+        var rules = RuleOptions.Default with { east_only = true, red_fives = false };
+        var players = Enumerable.Range(1, 3).Select(i => new SeatConfig(i, "embedded:BasicAI", [], $"試験AI {i}")).ToArray();
+        foreach (var player in players)
+        {
+            var result = ModuleTest.Run(player, rules, 5000, factory: () => new EmbeddedModule(strategy));
+            Scenario.Check(result.Code == "ok", $"embedded connection seat {player.seat}: {result.Message}");
+        }
+        var probe = new ProbeModule(players[1].seat);
+        Scenario.Check(ModuleTest.Run(players[1], rules, 5000, factory: () => probe).Code == "ok" && probe.Requests == 2 && probe.Finished && probe.Disposed,
+            "connection test sends two seat-filtered action requests and completes lifecycle");
+        Scenario.Check(ModuleTest.Run(players[1], rules, 5000, factory: () => new ProbeModule(players[1].seat, invalid: true)).Code == "illegal_action", "invalid embedded action rejected");
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        Scenario.Check(ModuleTest.Run(players[1], rules, 5000, cancel.Token, () => new ProbeModule(players[1].seat)).Code == "cancelled", "embedded connection cancellation");
+        string folder = Path.Combine(Path.GetTempPath(), $"MahjongAiManagement-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "current-match.json");
+            string[] names = players.Select(p => p.name!).ToArray();
+            MatchCheckpoint.Create(path, 123, [null, "bot.py", null], rules, names);
+            var saved = MatchCheckpoint.Load(path);
+            Scenario.Check(saved.Names.SequenceEqual(names) && saved.Modules[1] == "bot.py" && saved.Rules == rules, "name snapshot with selected module and rules");
+            MatchCheckpoint.Create(path, 123);
+            Scenario.Check(MatchCheckpoint.Load(path).Names.SequenceEqual(new[] { "AI 1", "AI 2", "AI 3" }), "legacy name defaults");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+        Console.WriteLine("Android AI management: all seats, protocol lifecycle, invalid action, cancellation and saved names passed");
+    }
+
+    sealed class ProbeModule(int seat, bool invalid = false) : IPlayerModule
+    {
+        public int Requests { get; private set; }
+        public bool Finished { get; private set; }
+        public bool Disposed { get; private set; }
+        public void Start(SeatConfig config, bool captureErrors = false) => Scenario.Check(config.seat == seat, "test seat startup");
+        public Choice? Exchange(object message, CancellationToken cancellation = default)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (message is not Request request) return null;
+            Scenario.Check(request.state.self.seat == seat, "seat-filtered test request");
+            Requests++;
+            return invalid ? new Choice(int.MaxValue, "discard") : Match.Substitute(request);
+        }
+        public void Finish(object end) => Finished = JsonSerializer.SerializeToElement(end).GetProperty("status").GetString() == "aborted";
+        public void Dispose() => Disposed = true;
+    }
+
     public static void RunAndroidSettings(string? fixturePath = null)
     {
         var rules = RuleOptions.Default with { east_only = true, red_fives = false, ippatsu = false };

@@ -49,22 +49,33 @@ public static class ReplayCommand
     }
 }
 
-internal record ReplayFrame(string Text, bool RoundStart = false);
+public record ReplayBoard(State State, string[][] Hands, string RoundTitle, string? LastEvent = null);
+public record ReplayFrame(string Text, bool RoundStart = false, ReplayBoard? Board = null, JsonElement? Result = null);
+
+public static class ReplayTimeline
+{
+    public static IReadOnlyList<ReplayFrame> Build(ReplayLog log) => new ReplayView("--visual").Build(log);
+}
 
 internal sealed class ReplayView(string? mode)
 {
     readonly List<ReplayFrame> frames = [];
-    readonly List<string>[] rivers = [[], [], [], []];
+    readonly List<Discard>[] rivers = [[], [], [], []];
     readonly List<TableMeld>[] melds = [[], [], [], []];
     readonly Choice?[] choices = new Choice?[4];
     readonly bool[] substitutes = new bool[4];
     readonly List<string> indicators = [];
+    readonly int[] riichi = new int[4];
+    readonly Tile?[] drawn = new Tile?[4];
+    string[] playerNames = [];
     List<Tile>[] hands = [];
     int[] scores = [25000, 25000, 25000, 25000];
     int pot;
     int round;
     int remaining;
     int sourceSeat;
+    int turnSeat, honba;
+    WaremeInfo wareme = new();
     string title = "";
     int line;
     CountedYakuman countedMode;
@@ -72,6 +83,7 @@ internal sealed class ReplayView(string? mode)
     public List<ReplayFrame> Build(ReplayLog log)
     {
         countedMode = log.CountedMode;
+        if (mode == "--visual") playerNames = ReplayCatalog.PlayerNames(log.Rows[0]);
         foreach (var row in log.Rows)
         {
             line++;
@@ -85,7 +97,7 @@ internal sealed class ReplayView(string? mode)
         return frames;
     }
 
-    string Seat(int seat) => $"席{seat}({"東南西北"[(seat - round % 4 + 4) % 4]})" +
+    string Seat(int seat) => $"{(mode == "--visual" ? playerNames[seat] : $"席{seat}")}({"東南西北"[(seat - round % 4 + 4) % 4]})" +
         (substitutes[seat] ? " 代行" : "");
     string ScoreLine() => $"点数 {string.Join(" / ", scores)}  供託{pot}本";
     static string ActionName(string action) => action switch
@@ -102,13 +114,13 @@ internal sealed class ReplayView(string? mode)
             var codes = hands[seat].Select(t => t.code).OrderBy(Tiles.Index);
             lines.Append($"  {Seat(seat)}  {string.Join(" ", codes)}");
             foreach (var set in melds[seat]) lines.Append($"  {ActionName(set.action)}[{string.Join(" ", set.tiles)}]");
-            if (rivers[seat].Count != 0) lines.Append($"  河 {string.Join(" ", rivers[seat])}");
+            if (rivers[seat].Count != 0) lines.Append($"  河 {string.Join(" ", rivers[seat].Select(d => d.code + (d.riichi ? "*" : "") + (d.called ? "×" : "")))}");
             lines.AppendLine();
         }
         return lines.ToString().TrimEnd();
     }
 
-    void Add(string text, bool summary = false, bool start = false)
+    void Add(string text, bool summary = false, bool start = false, JsonElement? result = null, string? lastEvent = null)
     {
         if (!summary && mode == "--summary") return;
         if (mode == "--step" && hands.Length > 0)
@@ -116,7 +128,19 @@ internal sealed class ReplayView(string? mode)
             string dora = string.Join(" ", indicators.Select(c => $"{c}→{Tiles.Dora(c)}"));
             text = $"{title}  {ScoreLine()}  残り{remaining}枚  表示牌→ドラ {dora}\n{text}\n{Board()}";
         }
-        frames.Add(new ReplayFrame(text, start));
+        ReplayBoard? board = mode == "--visual" && hands.Length > 0 ? Snapshot(lastEvent) : null;
+        frames.Add(new ReplayFrame(text, start, board, mode == "--visual" ? result : null));
+    }
+
+    ReplayBoard Snapshot(string? lastEvent)
+    {
+        var players = Enumerable.Range(0, 4).Select(i => new Player(i, scores[i], riichi[i] > 0, hands[i].Count,
+            [.. rivers[i]], [.. melds[i]], riichi[i], false, false)).ToArray();
+        var own = new Own(0, hands[0].Where(t => t.id != drawn[0]?.id).ToArray(), drawn[0], new Furiten(false, false, false));
+        var state = new State(new { wind = new[] { "east", "south", "west" }[round / 4], number = round % 4 + 1,
+            dealer_seat = round % 4, honba, riichi_sticks = pot }, turnSeat, players, own,
+            new { live_tiles_remaining = remaining }, new { indicators = indicators.ToArray() }, [], null) { wareme = wareme };
+        return new ReplayBoard(state, hands.Select(h => h.OrderBy(t => Tiles.Index(t.code)).Select(t => t.code).ToArray()).ToArray(), title, lastEvent);
     }
 
     void Read(JsonElement row)
@@ -126,24 +150,31 @@ internal sealed class ReplayView(string? mode)
             case "header": break;
             case "round_start":
                 round = row.GetProperty("round").GetInt32();
+                honba = row.GetProperty("honba").GetInt32();
+                turnSeat = round % 4;
                 remaining = 70;
                 title = $"{"東南西"[round / 4]}{round % 4 + 1}局 {row.GetProperty("honba")}本場";
-                if (row.TryGetProperty("wareme", out var w)) title += "　" + ScoreText.WaremeLabel(w.Deserialize<WaremeInfo>()!);
+                wareme = row.TryGetProperty("wareme", out var w) ? w.Deserialize<WaremeInfo>()! : new();
+                if (wareme.enabled) title += "　" + ScoreText.WaremeLabel(wareme);
                 scores = row.GetProperty("scores").Deserialize<int[]>()!;
                 pot = row.GetProperty("pot").GetInt32();
                 hands = row.GetProperty("hands").Deserialize<List<Tile>[]>()!;
                 indicators.Clear();
                 indicators.Add(row.GetProperty("wall")[130].GetString()!);
                 Array.Clear(choices, 0, choices.Length);
+                Array.Clear(riichi, 0, riichi.Length);
+                Array.Clear(drawn, 0, drawn.Length);
                 foreach (var river in rivers) river.Clear();
                 foreach (var sets in melds) sets.Clear();
-                Add(mode == "--step" ? "配牌" : $"\n{title}  {ScoreLine()}  表示牌 {indicators[0]} → ドラ {Tiles.Dora(indicators[0])}\n{Board()}",
+                Add(mode is "--step" or "--visual" ? "配牌" : $"\n{title}  {ScoreLine()}  表示牌 {indicators[0]} → ドラ {Tiles.Dora(indicators[0])}\n{Board()}",
                     start: true);
                 break;
             case "draw":
                 int seat = row.GetProperty("seat").GetInt32();
                 var tile = row.GetProperty("drawn").Deserialize<Tile>()!;
                 hands[seat].Add(tile);
+                turnSeat = seat;
+                drawn[seat] = tile;
                 bool rinshan = row.TryGetProperty("rinshan", out var flag) && flag.GetBoolean();
                 if (!rinshan) remaining--;
                 Add($"{Seat(seat)}  {(rinshan ? "嶺上ツモ" : "ツモ")} {tile.code}");
@@ -167,14 +198,14 @@ internal sealed class ReplayView(string? mode)
             case "match_end":
                 if (row.GetProperty("status").GetString() == "aborted")
                 {
-                    Add($"対局中断  {title}  {ScoreLine()}  {Reason(row)}", summary: true);
+                    Add($"対局中断  {title}  {ScoreLine()}  {Reason(row)}", summary: true, result: row);
                     break;
                 }
                 hands = [];
                 var results = row.GetProperty("results").Deserialize<Standing[]>()!;
                 string sticks = pot > 0 ? $"  残供託{pot}本を席{results[0].seat}へ" : "";
                 Add($"最終順位{sticks}\n" + string.Join("\n", results.Select(r =>
-                    $"  {r.rank}位  席{r.seat}  {r.score}点  {r.points:+0.0;-0.0;0.0}")), summary: true);
+                    $"  {r.rank}位  {(mode == "--visual" ? playerNames[r.seat] : $"席{r.seat}")}  {r.score}点  {r.points:+0.0;-0.0;0.0}")), summary: true, result: row);
                 break;
         }
     }
@@ -207,17 +238,21 @@ internal sealed class ReplayView(string? mode)
                 if (choices[seat] is not { tile_id: int id } answer || Remove(seat, id) != discard.code ||
                     answer.tsumogiri != discard.tsumogiri || answer.action != (discard.riichi ? "riichi" : "discard"))
                     throw new InvalidDataException("打牌と選択が一致しません。");
-                rivers[seat].Add(discard.code + (discard.riichi ? "*" : ""));
-                Add($"{Seat(seat)}  {(discard.riichi ? "立直宣言 " : "")}{(discard.tsumogiri ? "ツモ切り" : "手出し")} {discard.code}");
+                rivers[seat].Add(discard);
+                drawn[seat] = null;
+                turnSeat = seat;
+                Add($"{Seat(seat)}  {(discard.riichi ? "立直宣言 " : "")}{(discard.tsumogiri ? "ツモ切り" : "手出し")} {discard.code}", lastEvent: "discard");
                 break;
             case "riichi":
                 scores = payload.GetProperty("scores").Deserialize<int[]>()!;
                 pot = payload.GetProperty("pot").GetInt32();
                 bool first = payload.TryGetProperty("level", out var level) && level.GetInt32() == 2;
+                riichi[seat] = first ? 2 : 1;
                 Add($"{Seat(seat)}  {(first ? "両立直" : "立直")}成立  {ScoreLine()}");
                 break;
             case "kan_declared":
                 sourceSeat = seat;
+                turnSeat = seat;
                 Add($"{Seat(seat)}  {ActionName(payload.GetProperty("action").GetString()!)}宣言 {payload.GetProperty("tile")}");
                 break;
             case "meld":
@@ -251,9 +286,9 @@ internal sealed class ReplayView(string? mode)
             if (meld.from_seat is int from && meld.discard_index is int discardIndex)
             {
                 var river = rivers[from];
-                string called = river[discardIndex].TrimEnd('*');
+                string called = river[discardIndex].code;
                 used = [.. used, called];
-                river[discardIndex] += "×";
+                river[discardIndex] = river[discardIndex] with { called = true };
                 source = $"  席{from}から {called}";
             }
             if (index != melds[seat].Count) throw new InvalidDataException("副露の位置が不正です。");
@@ -262,6 +297,8 @@ internal sealed class ReplayView(string? mode)
         var actual = melds[seat][index];
         if (!CallRules.PublicMeld(actual).tiles.SequenceEqual(meld.tiles))
             throw new InvalidDataException("副露牌が一致しません。");
+        turnSeat = seat;
+        drawn[seat] = null;
         Add($"{Seat(seat)}  {ActionName(actual.action)} [{string.Join(" ", actual.tiles)}]{source}");
     }
 
@@ -302,6 +339,6 @@ internal sealed class ReplayView(string? mode)
             text.Append("  聴牌 " + string.Join(" ", ready.EnumerateArray().Select(s => Seat(s.GetInt32()))));
         if (row.TryGetProperty("nagashi", out var nagashi))
             foreach (var entry in nagashi.EnumerateArray()) text.Append($"  成立 {Seat(entry.GetProperty("seat").GetInt32())}");
-        Add(text.ToString(), summary: true);
+        Add(text.ToString(), summary: true, result: row);
     }
 }
