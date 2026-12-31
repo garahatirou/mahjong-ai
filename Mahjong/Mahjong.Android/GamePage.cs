@@ -29,6 +29,8 @@ internal sealed class GamePage : ContentPage
     readonly Label ruleSummary = new() { FontSize = 16, TextColor = Color.FromArgb("#F3CC7A"), HorizontalTextAlignment = TextAlignment.Center };
     RuleOptions configuredRules = LoadRules();
     ProgressOptions configuredProgress = LoadProgress();
+    string configuredHumanName = MatchDisplay.HumanName(Preferences.Default.Get("human-name", ""));
+    string matchHumanName = MatchDisplay.DefaultHumanName;
     volatile ProgressOptions runningProgress = new();
     MatchCheckpoint? activeCheckpoint;
     int gameNumber;
@@ -131,10 +133,12 @@ internal sealed class GamePage : ContentPage
             aiSettings = settings;
             UpdateTitleButtons();
         }));
-        configureRules.Clicked += async (_, _) => await Navigation.PushModalAsync(new MatchSettingsPage(configuredRules, configuredProgress, (rules, progress) =>
+        configureRules.Clicked += async (_, _) => await Navigation.PushModalAsync(new MatchSettingsPage(configuredRules, configuredProgress, configuredHumanName, (rules, progress, humanName) =>
         {
             configuredRules = rules;
             configuredProgress = progress;
+            configuredHumanName = MatchDisplay.HumanName(humanName);
+            Preferences.Default.Set("human-name", configuredHumanName);
             Preferences.Default.Set("match-rules", JsonSerializer.Serialize(rules));
             Preferences.Default.Set("match-progress", JsonSerializer.Serialize(progress));
             UpdateTitleButtons();
@@ -203,6 +207,7 @@ internal sealed class GamePage : ContentPage
         newMatch.IsEnabled = resumeMatch.IsEnabled = table.Images.Count == 38;
         replayHistory.IsEnabled = table.Images.Count == 38;
         aiSummary.Text = string.Join("　", aiSettings.Take(configuredProgress.Observe ? 4 : 3).Select(s => $"{s.Name}：{s.ModuleSummary}"));
+        if (!configuredProgress.Observe) aiSummary.Text = configuredHumanName + "　" + aiSummary.Text;
         string format = configuredRules.east_only ? "東風戦" : "東南戦";
         ruleSummary.Text = $"{(configuredRules.m_league ? "Mリーグ方式" : "標準方式")}　{format}";
         if (active == null) status.Text = $"{(configuredProgress.Observe ? "AI4人・観戦" : "人間1人・AI3人")}　{format}　{configuredProgress.Length}対局";
@@ -332,10 +337,11 @@ internal sealed class GamePage : ContentPage
             var strategy = json.RootElement.GetProperty("strategy").Clone();
             int seatCount = configuredProgress.Observe ? 4 : 3;
             checkpoint = restore ? MatchCheckpoint.Load(checkpointPath) : MatchCheckpoint.Create(checkpointPath, MatchSeed.Next(),
-                aiSettings.Take(seatCount).Select(s => s.Module).ToArray(), configuredRules, aiSettings.Take(seatCount).Select(s => s.Name).ToArray(), configuredProgress);
+                aiSettings.Take(seatCount).Select(s => s.Module).ToArray(), configuredRules, aiSettings.Take(seatCount).Select(s => s.Name).ToArray(), configuredProgress, configuredHumanName);
             activeCheckpoint = checkpoint;
             runningProgress = checkpoint.Progress;
             matchNames = checkpoint.Names;
+            matchHumanName = checkpoint.HumanName;
             speed.Text = "速度 " + runningProgress.SpeedLabel;
             speed.IsVisible = true;
             if (checkpoint.Modules.Any(EmbeddedModule.IsPython)) await PythonRuntime.PrepareAsync(token);
@@ -447,7 +453,7 @@ internal sealed class GamePage : ContentPage
             {
                 token.ThrowIfCancellationRequested();
                 Render(state, kind, hands);
-                PlaySound(TableSounds.ForEvent(kind));
+                PlaySound(AndroidAudioEvents.ForEvent(kind, !observe && state.turn_seat == 0));
             }).GetAwaiter().GetResult();
             WaitDuration(runningProgress.EventDelay(kind), token);
         }, (result, indicators) =>
@@ -629,7 +635,7 @@ internal sealed class GamePage : ContentPage
         ResetActions();
         status.Text = "対局進行中";
         board.Invalidate();
-        reply?.TrySetResult(choice);
+        if (reply?.TrySetResult(choice) == true) PlaySound(AndroidAudioEvents.ConfirmedChoice(choice));
     }
 
     void AddAction(string label, Action action, bool secondary = false, bool riichi = false)
@@ -701,7 +707,7 @@ internal sealed class GamePage : ContentPage
         };
     }
 
-    string PlayerName(int seat) => seat == 0 && !runningProgress.Observe ? "あなた" : matchNames[(seat + 3) % 4];
+    string PlayerName(int seat) => seat == 0 && !runningProgress.Observe ? matchHumanName : matchNames[(seat + 3) % 4];
 
     void UpdateSoundButton() => sound.Text = audioOptions.Enabled ? "効果音 ON" : "効果音 OFF";
 

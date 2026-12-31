@@ -52,7 +52,7 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
         parent.Add(grid);
     }
 
-    static Grid Scores(IEnumerable<(int Seat, string Heading, string Score, string Delta)> values)
+    static Grid Scores(IEnumerable<(int Seat, string Heading, string Score, string Delta)> values, int[]? waremeDelta = null)
     {
         var grid = new Grid { ColumnSpacing = 5 };
         int column = 0;
@@ -63,6 +63,8 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
             card.Add(Text(value.Heading, 14, Mint, true));
             card.Add(Text(value.Score, 19, Cream, true));
             card.Add(Text(value.Delta, 13, Gold));
+            if (waremeDelta != null && waremeDelta[value.Seat] != 0)
+                card.Add(Text($"割れ目分 {waremeDelta[value.Seat]:+#,0;-#,0;0}点", 13, Gold));
             grid.Add(card, column++);
         }
         return grid;
@@ -76,19 +78,24 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
         page.Add(Text(roundTitle + "　" + Round.Label(reason, details.Length), 22, Gold, true));
         var scores = result.GetProperty("scores");
         var delta = result.GetProperty("delta");
-        page.Add(Scores(Enumerable.Range(0, 4).Select(i => (i, Name(i), $"{scores[i].GetInt32():N0}点", $"{delta[i].GetInt32():+#,0;-#,0;0}点"))));
+        var wareme = result.TryGetProperty("wareme", out var marker) ? marker.Deserialize<WaremeInfo>() : null;
+        int[]? waremeDelta = result.TryGetProperty("wareme_delta", out var extra) ? extra.Deserialize<int[]>() : null;
+        if (wareme is { enabled: true })
+            page.Add(Text(MatchDisplay.WaremeLabel(wareme, Name), 16, Gold, true));
+        page.Add(Scores(Enumerable.Range(0, 4).Select(i => (i, Name(i), $"{scores[i].GetInt32():N0}点", $"{delta[i].GetInt32():+#,0;-#,0;0}点")), waremeDelta));
         int pot = result.GetProperty("pot").GetInt32();
         if (pot > 0) page.Add(Text($"供託 {pot}本", 14, Gold));
         var payments = result.TryGetProperty("breakdown", out var breakdown) ? breakdown.Deserialize<PaymentDetail[]>()! : [];
         foreach (var detail in details)
         {
             int seat = detail.GetProperty("winner").GetInt32();
-            int points = detail.GetProperty("payments").EnumerateArray().Sum(p => p.GetInt32());
+            int[] paid = detail.GetProperty("payments").Deserialize<int[]>()!;
+            int points = paid.Sum();
             int sticks = detail.GetProperty("riichi_sticks").GetInt32();
             var card = Section();
             card.Add(Text($"{Name(seat)}　{ScoreText.Value(detail, counted)}　{points:N0}点" + (sticks > 0 ? $"　供託受取 {sticks}本" : ""), 18, Gold, true));
             var part = payments.FirstOrDefault(p => p.winner == seat);
-            if (part != null) card.Add(Text(ScoreText.Breakdown(part, sticks), 13, Gold));
+            AddPayments(card, paid, part, sticks);
             var hand = detail.GetProperty("hand").Deserialize<Tile[]>()!.OrderBy(t => Tiles.Index(t.code)).Select(t => t.code);
             card.Add(TileRow(hand, detail.GetProperty("melds").Deserialize<TableMeld[]>(), detail.GetProperty("last").GetString()));
             card.Add(Text(ScoreText.Yaku(detail), 15, Mint));
@@ -99,9 +106,20 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
         {
             var card = Section();
             var tenpai = result.GetProperty("tenpai").Deserialize<int[]>()!;
-            var nagashi = result.GetProperty("nagashi").EnumerateArray().Select(n => Name(n.GetProperty("seat").GetInt32())).ToArray();
-            if (nagashi.Length > 0) card.Add(Text("流し満貫　" + string.Join("・", nagashi), 17, Gold));
+            var nagashi = result.GetProperty("nagashi").EnumerateArray().ToArray();
+            if (nagashi.Length > 0)
+            {
+                card.Add(Text("流し満貫", 17, Gold, true));
+                foreach (var winner in nagashi)
+                {
+                    int seat = winner.GetProperty("seat").GetInt32();
+                    int[] paid = winner.GetProperty("payments").Deserialize<int[]>()!;
+                    card.Add(Text($"{Name(seat)}　{paid.Sum():N0}点", 16, Gold));
+                    AddPayments(card, paid, payments.FirstOrDefault(p => p.winner == seat), 0);
+                }
+            }
             else if (reason == "exhaustive") card.Add(Text(tenpai.Length == 0 ? "全員不聴" : "聴牌　" + string.Join("・", tenpai.Select(Name)), 17, Gold));
+            else if (reason == "riichi_bust") card.Add(Text("立直成立により対局終了", 17, Gold));
             foreach (var reveal in result.GetProperty("revealed").EnumerateArray())
             {
                 card.Add(Text(Name(reveal.GetProperty("seat").GetInt32()), 14, Mint));
@@ -111,6 +129,17 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
             page.Add(card);
         }
         return page;
+    }
+
+    void AddPayments(VerticalStackLayout card, int[] paid, PaymentDetail? breakdown, int sticks)
+    {
+        if (breakdown != null)
+        {
+            card.Add(Text(ScoreText.Breakdown(breakdown, sticks), 13, Gold));
+            card.Add(Text("支払内訳（本場除く）　" + ScoreText.Payers(breakdown, Name), 13, Mint));
+        }
+        string actual = MatchDisplay.Payers(paid, Name);
+        if (actual.Length > 0) card.Add(Text("実支払額（本場込み）　" + actual, 13, Mint));
     }
 
     public View FinalResult(MatchResult match, Series series, bool eastOnly)

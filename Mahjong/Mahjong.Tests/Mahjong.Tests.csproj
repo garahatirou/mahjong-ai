@@ -10,6 +10,7 @@
     <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" />
     <Compile Include="../Mahjong.StrongAI/*.cs" Exclude="../Mahjong.StrongAI/Program.cs" LinkBase="StrongAI" />
     <Compile Include="../Mahjong.Android/EmbeddedModule.cs" Link="EmbeddedModule.cs" />
+    <Compile Include="../Mahjong.Android/MatchDisplay.cs" Link="MatchDisplay.cs" />
     <Compile Include="../Mahjong.Android/MatchCheckpoint.cs" Link="MatchCheckpoint.cs" Condition="'$(MahjongNet48)' != 'true'" />
     <Compile Include="../Mahjong.Gui/TableSoundEvents.cs" Link="TableSoundEvents.cs" />
     <Compile Include="../Mahjong.Android/AudioOptions.cs" Link="AudioOptions.cs" />

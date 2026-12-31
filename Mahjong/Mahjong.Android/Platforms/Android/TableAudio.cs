@@ -13,6 +13,10 @@ internal sealed class TableAudio : IDisposable
     sealed record Clip(SoundEffect Effect, float Volume, bool Speak);
     readonly Queue<Clip> pending = new();
     MediaPlayer? player;
+    SoundPool? shortSounds;
+    readonly Dictionary<SoundEffect, int> shortSamples = new();
+    readonly HashSet<int> loadedSamples = [];
+    int shortStream;
     TextToSpeech? speech;
     InitListener? initListener;
     SpeechListener? speechListener;
@@ -26,13 +30,42 @@ internal sealed class TableAudio : IDisposable
 
     public void Initialize()
     {
-        if (disposed || speech != null || VoiceChecked) return;
+        if (disposed) return;
+        InitializeShortSounds();
+        if (speech != null || VoiceChecked) return;
         try
         {
             initListener = new InitListener(this);
             speech = new TextToSpeech(global::Android.App.Application.Context, initListener);
         }
         catch (Exception) { CheckVoice(OperationResult.Error); }
+    }
+
+    void InitializeShortSounds()
+    {
+        if (shortSounds != null) return;
+        try
+        {
+            using var attributesBuilder = new AudioAttributes.Builder();
+            using var attributes = attributesBuilder.SetUsage(AudioUsageKind.Game)!.SetContentType(AudioContentType.Sonification)!.Build();
+            using var builder = new SoundPool.Builder();
+            var pool = builder.SetMaxStreams(1)!.SetAudioAttributes(attributes)!.Build()
+                ?? throw new InvalidOperationException("短い効果音の再生を初期化できませんでした。");
+            shortSounds = pool;
+            pool.LoadComplete += (_, e) => MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (ReferenceEquals(shortSounds, pool) && e.Status == 0) loadedSamples.Add(e.SampleId);
+            });
+            foreach (SoundEffect effect in new[] { SoundEffect.Discard, SoundEffect.Draw })
+            {
+                using var asset = global::Android.App.Application.Context.Assets!.OpenFd($"effects/{effect}.wav")!;
+                shortSamples[effect] = pool.Load(asset, 1);
+            }
+        }
+        catch (Exception)
+        {
+            ReleaseShortSounds();
+        }
     }
 
     void CheckVoice(OperationResult result)
@@ -90,7 +123,7 @@ internal sealed class TableAudio : IDisposable
                 catch (Exception) { }
                 utterance = null;
             }
-            if (PlayWave(clip)) return;
+            if (PlayShort(clip) || PlayWave(clip)) return;
             current = null;
         }
     }
@@ -122,6 +155,43 @@ internal sealed class TableAudio : IDisposable
         if (current is Clip clip && PlayWave(clip)) return;
         current = null;
         Next();
+    }
+
+    bool PlayShort(Clip clip)
+    {
+        if (shortSounds == null || !shortSamples.TryGetValue(clip.Effect, out int sample) || !loadedSamples.Contains(sample))
+            return false;
+        try
+        {
+            shortStream = shortSounds.Play(sample, clip.Volume, clip.Volume, 1, 0, 1f);
+            if (shortStream == 0) return false;
+            // SoundPool has no playback-complete callback. Allow the original clip to finish before the next queued sound.
+            _ = FinishShort(clip, clip.Effect == SoundEffect.Discard ? 110 : 40);
+            return true;
+        }
+        catch (Exception) { shortStream = 0; return false; }
+    }
+
+    async Task FinishShort(Clip clip, int milliseconds)
+    {
+        await Task.Delay(milliseconds);
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (!ReferenceEquals(current, clip)) return;
+            shortStream = 0;
+            current = null;
+            Next();
+        });
+    }
+
+    void ReleaseShortSounds()
+    {
+        shortSamples.Clear();
+        loadedSamples.Clear();
+        try { shortSounds?.Release(); } catch (Exception) { }
+        shortSounds?.Dispose();
+        shortSounds = null;
+        shortStream = 0;
     }
 
     bool PlayWave(Clip clip)
@@ -168,7 +238,12 @@ internal sealed class TableAudio : IDisposable
         pending.Clear();
         current = null;
         utterance = null;
-        try { speech?.Stop(); } catch (Exception) { }
+        if (shortStream != 0)
+        {
+            try { shortSounds?.Stop(shortStream); } catch (Exception) { }
+            shortStream = 0;
+        }
+        if (VoiceAvailable) { try { speech?.Stop(); } catch (Exception) { } }
         ReleaseWave();
     }
 
@@ -177,6 +252,7 @@ internal sealed class TableAudio : IDisposable
         if (disposed) return;
         disposed = true;
         Stop();
+        ReleaseShortSounds();
         try { speech?.Shutdown(); } catch (Exception) { }
         speech?.Dispose();
         speech = null;

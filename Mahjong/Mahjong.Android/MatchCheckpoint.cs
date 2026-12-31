@@ -16,7 +16,7 @@ internal sealed class MatchCheckpoint
     sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint, int? Seat = null, int? Call = null, string? Code = null, string? Message = null);
     internal sealed record FinishedMatch(MatchResult Result, RoundSummary[] Rounds);
     sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null,
-        ProgressOptions? Progress = null, List<FinishedMatch>? Finished = null, bool AwaitingAdvance = false);
+        ProgressOptions? Progress = null, List<FinishedMatch>? Finished = null, bool AwaitingAdvance = false, string? HumanName = null);
 
     MatchCheckpoint(string path, SavedMatch saved)
     {
@@ -28,16 +28,17 @@ internal sealed class MatchCheckpoint
     public string?[] Modules => saved.Modules ?? new string?[Progress.Observe ? 4 : 3];
     public RuleOptions Rules => saved.Rules ?? RuleOptions.Default;
     public string[] Names => saved.Names ?? Enumerable.Range(1, Progress.Observe ? 4 : 3).Select(i => $"AI {i}").ToArray();
+    public string HumanName => MatchDisplay.HumanName(saved.HumanName);
     public ProgressOptions Progress => saved.Progress ?? new();
     public IReadOnlyList<FinishedMatch> Finished => saved.Finished ?? [];
     public bool AwaitingAdvance => saved.AwaitingAdvance;
     public bool IsReplaying => cursor < saved.Steps.Count;
 
-    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null, string[]? names = null, ProgressOptions? progress = null)
+    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null, string[]? names = null, ProgressOptions? progress = null, string? humanName = null)
     {
         rules?.Validate();
         progress?.Validate();
-        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules, names, progress));
+        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules, names, progress, HumanName: MatchDisplay.HumanName(humanName)));
         checkpoint.Save();
         return checkpoint;
     }

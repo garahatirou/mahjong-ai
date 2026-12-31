@@ -75,8 +75,20 @@ internal sealed class TableDrawing : IDrawable
         var wall = JsonSerializer.SerializeToElement(state.wall);
         var wind = round.GetProperty("wind").GetString() switch { "east" => "東", "south" => "南", _ => "西" };
         Box(canvas, cx - 180, cy - 29, 360, 58, Color.FromArgb("#0B3033"), 12);
-        Text(canvas, $"{wind}{round.GetProperty("number")}局　残り {wall.GetProperty("live_tiles_remaining")}枚", cx - 178, cy - 26, 176, 28, 17, Cream);
-        Text(canvas, $"{round.GetProperty("honba")}本場　供託{round.GetProperty("riichi_sticks")}", cx - 178, cy + 2, 176, 22, 15, Gold);
+        var wareme = state.wareme;
+        string roundTitle = $"{wind}{round.GetProperty("number")}局　残り {wall.GetProperty("live_tiles_remaining")}枚";
+        string counters = $"{round.GetProperty("honba")}本場　供託{round.GetProperty("riichi_sticks")}";
+        if (wareme.enabled)
+        {
+            FittedText(canvas, roundTitle, cx - 178, cy - 27, 176, 19, 15, Cream);
+            FittedText(canvas, counters, cx - 178, cy - 8, 176, 17, 13, Cream);
+            FittedText(canvas, MatchDisplay.WaremeKind(wareme) + MatchDisplay.DiceLabel(wareme), cx - 178, cy + 9, 176, 18, 13, Gold);
+        }
+        else
+        {
+            Text(canvas, roundTitle, cx - 178, cy - 26, 176, 28, 17, Cream);
+            Text(canvas, counters, cx - 178, cy + 2, 176, 22, 15, Gold);
+        }
         var dora = JsonSerializer.SerializeToElement(state.dora).GetProperty("indicators").Deserialize<string[]>()!;
         for (int i = 0; i < dora.Length; i++) TileImage(canvas, dora[i], cx + 4 + i * (TileWidth + TileGap), cy - TileHeight / 2);
 
@@ -95,28 +107,30 @@ internal sealed class TableDrawing : IDrawable
             if (elements.Length > 9) name = name[..elements[8]] + "…";
             var title = $"{"東南西北"[(seat - dealer + 4) % 4]}  {name}  {player.score:N0}";
             if (SubstituteSeats.Contains(seat)) title += " 代行";
+            WaremeInfo? marked = wareme.enabled && wareme.seat == seat ? wareme : null;
             bool ready = player.riichi || player.riichi_pending;
             switch (seat)
             {
                 case 0:
-                    PlayerLabel(canvas, title, 100, height - TileHeight + 2, 208, state.turn_seat == seat, ready);
+                    PlayerLabel(canvas, title, 100, height - TileHeight + 2, 208, state.turn_seat == seat, ready, marked);
                     break;
                 case 1:
-                    PlayerLabel(canvas, title, width - 224, 4, 214, state.turn_seat == seat, ready);
+                    PlayerLabel(canvas, title, width - 224, 4, 214, state.turn_seat == seat, ready, marked);
                     Opponent(canvas, player, width - 24, (height + 26) / 2, height - 36, -90);
                     break;
                 case 2:
-                    PlayerLabel(canvas, title, cx - 110, 4, 220, state.turn_seat == seat, ready);
+                    PlayerLabel(canvas, title, cx - 110, 4, 220, state.turn_seat == seat, ready, marked);
                     Opponent(canvas, player, cx, 54, width - 200, 180);
                     break;
                 case 3:
-                    PlayerLabel(canvas, title, 10, 4, 214, state.turn_seat == seat, ready);
+                    PlayerLabel(canvas, title, 10, 4, 214, state.turn_seat == seat, ready, marked);
                     Opponent(canvas, player, 24, (height + 26) / 2, height - 36, 90);
                     break;
             }
         }
         OwnHand(canvas, state);
-        if (state.self.furiten.active) Text(canvas, "フリテン", 100, height - TileHeight - 21, 208, 20, 15, Gold);
+        if (MatchDisplay.FuritenLabel(state.self.furiten) is string furiten)
+            FittedText(canvas, furiten, 100, height - TileHeight - 21, 208, 20, 15, Gold);
         if (Announcement != null)
         {
             Box(canvas, cx - 95, cy - 20, 190, 40, RiichiRed, 8);
@@ -124,14 +138,29 @@ internal sealed class TableDrawing : IDrawable
         }
     }
 
-    static void PlayerLabel(ICanvas canvas, string title, float x, float y, float width, bool active, bool ready)
+    static void PlayerLabel(ICanvas canvas, string title, float x, float y, float width, bool active, bool ready, WaremeInfo? wareme)
     {
         Box(canvas, x, y, width, 26, ready ? RiichiRed : active ? Color.FromArgb("#89723A") : Color.FromArgb("#123F3B"), 5);
         string label = ready ? title + " リーチ" : title;
-        float size = ready ? 14 : 16;
+        if (wareme != null)
+        {
+            var accent = Color.FromArgb(wareme.big || wareme.multiplier == 4 ? "#FF8274" : "#FFAF54");
+            canvas.StrokeColor = accent;
+            canvas.StrokeSize = 2.5f;
+            canvas.DrawRoundedRectangle(x + 1, y + 1, width - 2, 24, 5);
+            const float badgeWidth = 61;
+            Box(canvas, x + width - badgeWidth - 3, y + 3, badgeWidth, 20, accent, 3);
+            FittedText(canvas, MatchDisplay.WaremeKind(wareme), x + width - badgeWidth - 3, y + 3, badgeWidth, 20, 13, Color.FromArgb("#241D16"));
+            width -= badgeWidth + 5;
+        }
+        FittedText(canvas, label, x, y, width, 26, ready ? 14 : 16, Colors.White);
+    }
+
+    static void FittedText(ICanvas canvas, string label, float x, float y, float width, float height, float size, Color color)
+    {
         float measured = canvas.GetStringSize(label, Microsoft.Maui.Graphics.Font.Default, size).Width;
         if (measured > width - 6) size *= (width - 6) / measured;
-        Text(canvas, label, x, y, width, 26, size, Colors.White);
+        Text(canvas, label, x, y, width, height, size, color);
     }
 
     void River(ICanvas canvas, Player player, float cx, float y, int rowCapacity, bool latest)

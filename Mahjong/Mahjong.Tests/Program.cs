@@ -36,6 +36,11 @@ if (args.FirstOrDefault() == "--android-replay")
     ReplayTests.Run();
     return;
 }
+if (args.FirstOrDefault() == "--android-display")
+{
+    DisplayTests.Run(args.ElementAtOrDefault(1));
+    return;
+}
 if (args is ["--android-audio"])
 {
     AudioTests.Run();

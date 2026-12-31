@@ -10,12 +10,14 @@ internal sealed class MatchSettingsPage : ContentPage
     readonly Label error = new() { TextColor = Color.FromArgb("#FFAE9D"), FontSize = 13 };
     RuleOptions rules;
     ProgressOptions progress;
+    string humanName;
     int category = 7;
 
-    public MatchSettingsPage(RuleOptions initial, ProgressOptions initialProgress, Action<RuleOptions, ProgressOptions> save, string[] aiNames)
+    public MatchSettingsPage(RuleOptions initial, ProgressOptions initialProgress, string initialHumanName, Action<RuleOptions, ProgressOptions, string> save, string[] aiNames)
     {
         rules = initial;
         progress = initialProgress;
+        humanName = initialHumanName;
         this.aiNames = aiNames;
         BackgroundColor = Color.FromArgb("#0B292E");
         scroll = new ScrollView { Content = fields };
@@ -42,7 +44,7 @@ internal sealed class MatchSettingsPage : ContentPage
         var apply = Button("設定する", true);
         apply.Clicked += async (_, _) =>
         {
-            try { rules.Validate(); progress.Validate(); save(rules, progress); await Navigation.PopModalAsync(); }
+            try { rules.Validate(); progress.Validate(); save(rules, progress, MatchDisplay.HumanName(humanName)); await Navigation.PopModalAsync(); }
             catch (Exception ex) { error.Text = ex.Message; }
         };
         var footer = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(10, 5), ColumnSpacing = 6 };
@@ -86,6 +88,10 @@ internal sealed class MatchSettingsPage : ContentPage
         {
             case 7:
                 Choose("プレイヤー構成", progress.Observe ? 1 : 0, i => progress = progress with { Observe = i == 1 }, "人間1人・AI3人", "AI4人（観戦）");
+                var name = new Entry { Text = humanName, Placeholder = MatchDisplay.DefaultHumanName, MaxLength = 24,
+                    TextColor = Cream, BackgroundColor = Color.FromArgb("#234540"), ReturnType = ReturnType.Done };
+                name.TextChanged += (_, e) => humanName = e.NewTextValue ?? "";
+                Row("人間プレイヤー名", name);
                 Choose("AI障害時", progress.FaultMode == "match" ? 0 : 1, i => progress = progress with { FaultMode = i == 0 ? "match" : "test" }, "本番（罰点・代行）", "テスト（中断）");
                 Choose("打牌速度", progress.Speed switch { "standard" => 0, "medium" => 1, _ => 2 }, i => progress = progress with { Speed = new[] { "standard", "medium", "fast" }[i] }, "標準", "中速", "高速");
                 int[] delays = Settings.ResultDelays.ToArray();
@@ -162,7 +168,7 @@ internal sealed class MatchSettingsPage : ContentPage
                 Choose("割れ目", (int)rules.wareme.mode, i => rules = rules with { wareme = rules.wareme with { mode = (WaremeMode)i } }, "なし", "割れ目（2倍）", "大割れ目（2倍・4倍）", "常時4倍");
                 Choose("決定方法", (int)rules.wareme.method, i => rules = rules with { wareme = rules.wareme with { method = (WaremeMethod)i } }, "サイコロ", "完全ランダム", "プレイヤー指定");
                 Choose("対象プレイヤー", rules.wareme.seat, i => rules = rules with { wareme = rules.wareme with { seat = i } },
-                    [progress.Observe ? aiNames[3] : "あなた", .. aiNames.Take(3)]);
+                    [progress.Observe ? aiNames[3] : MatchDisplay.HumanName(humanName), .. aiNames.Take(3)]);
                 Toggle("親が変わるまで割れ目維持", rules.wareme.keep, v => rules = rules with { wareme = rules.wareme with { keep = v } });
                 Toggle("本場への倍率適用", rules.wareme.apply_honba, v => rules = rules with { wareme = rules.wareme with { apply_honba = v } });
                 Toggle("流し満貫への倍率適用", rules.wareme.apply_nagashi, v => rules = rules with { wareme = rules.wareme with { apply_nagashi = v } });

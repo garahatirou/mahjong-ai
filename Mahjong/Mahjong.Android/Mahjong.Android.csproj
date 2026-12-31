@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>四人麻雀</ApplicationTitle>
     <ApplicationId>jp.mahjong.ai</ApplicationId>
-    <ApplicationDisplayVersion>1.8.0</ApplicationDisplayVersion>
-    <ApplicationVersion>12</ApplicationVersion>
+    <ApplicationDisplayVersion>1.9.1</ApplicationDisplayVersion>
+    <ApplicationVersion>14</ApplicationVersion>
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>

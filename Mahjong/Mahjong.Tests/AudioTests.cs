@@ -28,6 +28,13 @@ static class AudioTests
         Scenario.Check(TableSounds.ForResult("ron") == SoundEffect.Ron && TableSounds.ForResult("tsumo") == SoundEffect.Tsumo &&
             TableSounds.ForResult("nagashi_mangan") == SoundEffect.Tsumo &&
             !defaults.Speak(TableSounds.ForResult("nagashi_mangan")!.Value, false), "win and nagashi voice rules");
+        Scenario.Check(AndroidAudioEvents.ConfirmedChoice(new(1, "discard")) == SoundEffect.Discard &&
+            AndroidAudioEvents.ConfirmedChoice(new(2, "riichi")) == SoundEffect.Discard &&
+            AndroidAudioEvents.ConfirmedChoice(new(3, "pass")) == null &&
+            AndroidAudioEvents.ConfirmedChoice(new(4, "pon")) == null, "human confirmed discard only");
+        Scenario.Check(AndroidAudioEvents.ForEvent("discard", true) == null &&
+            AndroidAudioEvents.ForEvent("discard", false) == SoundEffect.Discard &&
+            AndroidAudioEvents.ForEvent("riichi", true) == SoundEffect.Riichi, "no duplicate human discard, AI and riichi preserved");
         Console.WriteLine("Android audio: default settings, mute, volume, speed, event/result mappings and voice selection passed");
     }
 }
