@@ -10,6 +10,8 @@ public sealed record RuleOptions
         draws = new() { nine = NineMode.Optional, first = FirstDiscards.Winds, four_riichi = true, kans = KanDraw.Multiple }
     };
     public bool m_league { get; init; } = true;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool east_only { get; init; }
     public bool red_fives { get; init; } = true;
     public bool open_tanyao { get; init; } = true;
     public bool ippatsu { get; init; } = true;

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Mahjong.AndroidApp;
 
-// The seed and confirmed human actions are enough to reconstruct the deterministic host.
+// The seed and confirmed human/external AI actions reconstruct the match.
 // Round-result advances are recorded as well so an unacknowledged result is shown again.
 internal sealed class MatchCheckpoint
 {
@@ -13,7 +13,7 @@ internal sealed class MatchCheckpoint
     int cursor;
 
     sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint);
-    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps);
+    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null);
 
     MatchCheckpoint(string path, SavedMatch saved)
     {
@@ -22,11 +22,14 @@ internal sealed class MatchCheckpoint
     }
 
     public int Seed => saved.Seed;
+    public string?[] Modules => saved.Modules ?? new string?[3];
+    public RuleOptions Rules => saved.Rules ?? RuleOptions.Default;
     public bool IsReplaying => cursor < saved.Steps.Count;
 
-    public static MatchCheckpoint Create(string path, int seed)
+    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null)
     {
-        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, []));
+        rules?.Validate();
+        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules));
         checkpoint.Save();
         return checkpoint;
     }
@@ -35,8 +38,9 @@ internal sealed class MatchCheckpoint
     {
         var saved = JsonSerializer.Deserialize<SavedMatch>(File.ReadAllText(path))
             ?? throw new InvalidDataException("保存された対局がありません。");
-        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null)
+        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null || saved.Modules is { Length: not 3 })
             throw new InvalidDataException("保存された対局の形式が現在のバージョンと一致しません。");
+        saved.Rules?.Validate();
         return new MatchCheckpoint(path, saved);
     }
 

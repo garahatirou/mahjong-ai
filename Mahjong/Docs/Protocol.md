@@ -14,6 +14,8 @@ GUIからテストする場合も同じ通信形式を使う。対象の席を�
 
 ### 対局ルール
 
+Android版の東風戦では `match_start.rules.east_only` が true になる。省略時は東南戦であり、従来の通信形式を維持する。
+
 `match_start` で全席に `ruleset` と `rules` を送信する。各キーの意味は[対局ルール](Rules.md)を参照。一発オフでは `players[].ippatsu` は常に false。`riichi-options-v6` では `ron`、`bust`、`draws` に加えて `counted_yakuman`（0～3）と `double_wind_pair_fu`（2または4）、`local`（人和・大車輪系）、`wareme`（割れ目設定）を全席へ通知する。
 
 ```json

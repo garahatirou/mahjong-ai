@@ -65,7 +65,11 @@ public sealed class Match(int seed, RuleOptions? options = null)
             onRoundEnd?.Invoke(game);
             if (game.ImmediateBust || Scores.Any(rules.bust.Out))
                 return FinishBust(Result(), rules.bust, game.BeforeSettlement, settled, game.Recipients, repeat.draw, game.ImmediateBust);
-            if (rules.m_league)
+            if (rules.east_only)
+            {
+                if (RoundIndex == 3 && !repeat.dealer) break;
+            }
+            else if (rules.m_league)
             {
                 if (RoundIndex == 7 && !repeat.dealer) break;
             }

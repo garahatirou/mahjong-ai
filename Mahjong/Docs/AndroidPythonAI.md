@@ -1,0 +1,25 @@
+# Android Python AI
+
+タイトルの「AI設定」からAI 1～3の各席を指定できる。内蔵 BasicAI、同梱の Python BasicAI、端末上の Python ファイルを混在させられる。選択内容は端末に保存する。
+
+外部の Python AI は CPython 3.14.11 の席別サブインタープリターで実行する。端末内に Python のインストールや通信サーバーは不要。Python側には [JSON Lines v1](Protocol.md) と同じ席別メッセージを辞書として渡す。Android版では `on_message` を呼び出して応答を受け取る。
+
+```python
+def on_message(message):
+    if message['type'] != 'action_request':
+        return None
+    action = message['legal_actions'][0]
+    return {
+        'type': 'action_response',
+        'request_id': message['request_id'],
+        'action_id': action['id'],
+    }
+```
+
+単独の `.py` はそのファイル内に関数を置く。複数の Python ファイルを利用する場合は ZIP の直下に `player.py` を置き、他のファイルを同梱する。純粋 Python の依存モジュールは ZIP 内に含められる。ネイティブ拡張の追加インストールには対応していない。
+
+既存の Windows 向け `player.py` は標準入出力ループを使うため、Android向けには薄いエントリーポイントを追加する。Python BasicAI の Android 用エントリーポイントは `Mahjong.BasicAI.Python/android_player.py` にあり、同じ `strategy.py` と `mahjong.py` を共有する。`Mahjong.Android/PreparePython.ps1` はサンプルを `obj/python-android/basic-ai.zip` に生成する。
+
+ホストは従来の応答ID・合法手検証を実行する。Python の例外は対局エラーとして表示する。通常の Python コードの実行時間は追跡による期限チェックで制限する。Python AI のコードはアプリ内で実行されるため、信頼できるファイルを選択する。
+
+再開時には対局開始時のモジュールのコピーと、確定済みの人間・外部AIの判断を使って対局状態を再現する。外部AIにも過去の席別メッセージを送り直す。外部AI自身が乱数や時刻、外部ファイルに依存する場合、再開後の将来の判断まで同一になることは保証しない。

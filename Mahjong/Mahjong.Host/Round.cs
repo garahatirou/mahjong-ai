@@ -52,8 +52,9 @@ public sealed class Round
         melds.Select(sets => sets.Count(m => m.action != "ankan")).ToArray(),
         winners.Select((w, i) => new WinningHand(w.Seat, w.Score.Payments.Sum() - HonbaPoints(i),
             hands[w.Seat].OrderBy(t => Tiles.Index(t.code)).Select(t => t.code).ToArray(), [.. melds[w.Seat]],
-            last, w.Score.Yaku.Select(y => y.Name).ToArray(), settlement.Details[i].received)).ToArray(),
-        Policy != null, Wareme.seat, settlement.Delta);
+            last, w.Score.Yaku.Select(y => y.Name).ToArray(), settlement.Details[i].received,
+            Ready(w.Seat) ? Indicators(1) : [])).ToArray(),
+        Policy != null, Wareme.seat, settlement.Delta, Indicators(0));
 
     public int Pot { get; private set; }
     public string ResultLabel => Label(reason, winners.Count);

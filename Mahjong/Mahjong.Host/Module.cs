@@ -177,7 +177,7 @@ sealed class Module : IPlayerModule
         }
     }
 
-    static Choice ParseResponse(string line, Request request)
+    internal static Choice ParseResponse(string line, Request request)
     {
         using var doc = JsonDocument.Parse(line, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var root = doc.RootElement;

@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>四人麻雀</ApplicationTitle>
     <ApplicationId>jp.mahjong.ai</ApplicationId>
-    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
-    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>6</ApplicationVersion>
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
@@ -31,5 +31,14 @@
     <MauiAsset Include="../Config/basic.json" LogicalName="basic.json" />
     <MauiAsset Include="../Mahjong.Gui/Discard.wav" LogicalName="effects/Discard.wav" />
     <MauiAsset Include="../Mahjong.Gui/Effects/*.wav" LogicalName="effects/%(Filename)%(Extension)" />
+    <MauiAsset Include="PythonBridge.py" LogicalName="python/bridge.py" />
+    <MauiAsset Include="obj/python-android/basic-ai.zip" LogicalName="python/basic-ai.zip" />
+    <MauiAsset Include="obj/python-android/arm64-v8a/stdlib.zip" LogicalName="python/arm64-v8a.zip" />
+    <MauiAsset Include="obj/python-android/x86_64/stdlib.zip" LogicalName="python/x86_64.zip" />
+    <AndroidNativeLibrary Include="obj/python-android/arm64-v8a/*.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="obj/python-android/x86_64/*.so" Abi="x86_64" />
   </ItemGroup>
+  <Target Name="CheckPythonRuntime" BeforeTargets="PrepareForBuild" Condition="!Exists('obj/python-android/arm64-v8a/3.14.11.ready') Or !Exists('obj/python-android/x86_64/3.14.11.ready')">
+    <Error Text="Run Mahjong.Android/PreparePython.ps1 before building the Android app." />
+  </Target>
 </Project>

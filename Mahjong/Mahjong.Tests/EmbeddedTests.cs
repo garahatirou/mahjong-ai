@@ -41,6 +41,68 @@ static class EmbeddedTests
     }
 
 #if !NETFRAMEWORK
+    public static void RunAndroidSettings(string? fixturePath = null)
+    {
+        var rules = RuleOptions.Default with { east_only = true, red_fives = false, ippatsu = false };
+        using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
+        var strategy = config.RootElement.GetProperty("strategy").Clone();
+        string folder = Path.Combine(Path.GetTempPath(), $"MahjongAndroidRules-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            const int seed = 123;
+            string path = Path.Combine(folder, "current-match.json");
+            MatchCheckpoint.Create(path, seed, [null, "player.py", null], rules);
+            var checkpoint = MatchCheckpoint.Load(path);
+            Scenario.Check(checkpoint.Rules == rules && checkpoint.Modules[1] == "player.py", "Android settings persist with match");
+            // Existing v1 saves and old replay serialization retain their original default rules.
+            MatchCheckpoint.Create(path, seed);
+            Scenario.Check(MatchCheckpoint.Load(path).Rules == RuleOptions.Default &&
+                !JsonSerializer.SerializeToElement(RuleOptions.Default).TryGetProperty("east_only", out _), "legacy match compatibility");
+            var settings = new Settings("test", 5000, [new(0, null, []), .. Enumerable.Range(1, 3).Select(i => new SeatConfig(i, "embedded:BasicAI", []))]) { rules = rules };
+            var summaries = new List<RoundSummary>();
+            var ends = new List<(JsonElement Data, string[] Dora)>();
+            var game = new LiveGame(settings) { PlayerModuleFactory = _ => new EmbeddedModule(strategy), RoundFinished = (_, r) => summaries.Add(r.Summary()) };
+            MatchCheckpoint? fixture = fixturePath == null ? null : MatchCheckpoint.Create(path, seed, rules: rules);
+            int roundNumber = 0;
+            var viewer = new TableViewer(0, (state, _, _) =>
+            {
+                Scenario.Check(!state.self.hand.Any(t => t.code.StartsWith('0')) && state.self.drawn_tile?.code.StartsWith('0') != true, "red fives disabled");
+                roundNumber = JsonSerializer.SerializeToElement(state.round).GetProperty("number").GetInt32();
+            }, (data, dora) =>
+            {
+                var result = JsonSerializer.SerializeToElement(data);
+                ends.Add((result, dora));
+                if (roundNumber != 4 || result.GetProperty("dealer_repeats").GetBoolean()) fixture?.RecordRoundAdvance(data);
+            });
+            var match = game.Play(seed, folder, message =>
+            {
+                if (message is not Request request) return null;
+                var choice = Match.Substitute(request);
+                fixture?.RecordChoice(request, choice);
+                return choice;
+            }, viewer);
+            Scenario.Check(match.status == "completed" && summaries.Max(s => s.Index) == 3 && summaries.All(s => s.Index <= 3), "East-only match ends after East 4");
+            Scenario.Check(summaries.Count == ends.Count && summaries.Any(s => s.Wins.Length > 0), "round result and best hand data");
+            for (int i = 0; i < summaries.Count; i++)
+            {
+                var summary = summaries[i];
+                foreach (var hand in summary.Wins)
+                {
+                    var win = ends[i].Data.GetProperty("details").EnumerateArray().Single(w => w.GetProperty("winner").GetInt32() == hand.Seat);
+                    Scenario.Check(summary.DoraIndicators!.SequenceEqual(ends[i].Dora) &&
+                        hand.UraIndicators!.SequenceEqual(win.GetProperty("ura_indicators").Deserialize<string[]>()!) &&
+                        hand.Last == win.GetProperty("last").GetString(), "winning result indicators and hand");
+                }
+            }
+            Scenario.Check(match.results.Sum(s => s.score) == 100000, "score conservation");
+            ReplayTests.CheckMatch(game.ReplayPath!, false);
+            if (fixturePath != null) File.Copy(path, fixturePath, overwrite: true);
+            Console.WriteLine("Android rules: East-only progression, saved settings, winning hand indicators, score conservation and replay passed");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     static void CheckResume(Settings settings, JsonElement strategy, string folder, MatchResult expected, string[] expectedDecisions)
     {
         string path = Path.Combine(folder, "current-match.json");

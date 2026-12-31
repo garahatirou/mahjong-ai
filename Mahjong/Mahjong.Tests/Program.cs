@@ -18,6 +18,13 @@ if (args is ["--embedded"])
     EmbeddedTests.Run();
     return;
 }
+#if !NETFRAMEWORK
+if (args.FirstOrDefault() == "--android-settings")
+{
+    EmbeddedTests.RunAndroidSettings(args.ElementAtOrDefault(1));
+    return;
+}
+#endif
 if (args.FirstOrDefault() is "--stress" or "--stress-rules" or "--stress-single")
 {
     Environment.ExitCode = await StressTests.Run(args.Skip(1).ToArray(), args[0] != "--stress", args[0] == "--stress-single");
