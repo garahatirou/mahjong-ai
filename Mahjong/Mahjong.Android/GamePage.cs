@@ -12,6 +12,7 @@ internal sealed class GamePage : ContentPage
     readonly Label status = new() { Text = "人間1人・AI3人　東南戦", TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation };
     readonly Button start = new() { Text = "対局開始", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(12, 0), FontSize = 14 };
     readonly Button sound = new() { Text = "効果音 ON", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(12, 0), FontSize = 14 };
+    readonly Button soundSetup = new() { Text = "音設定", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(8, 0), FontSize = 14 };
     readonly Button speed = new() { Text = "速度 標準", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(10, 0), FontSize = 14, IsVisible = false };
     readonly HorizontalStackLayout actions = new() { Spacing = 6, Padding = new Thickness(4, 0) };
     readonly HorizontalStackLayout secondaryActions = new() { Spacing = 6, Padding = new Thickness(4, 0) };
@@ -45,7 +46,10 @@ internal sealed class GamePage : ContentPage
     TaskCompletionSource<Choice>? decision;
     TaskCompletionSource? finalAcknowledgement;
     int? selectedTile;
-    bool muted = !Preferences.Default.Get("sound", true);
+    readonly TableAudio audio = new();
+    AudioOptions audioOptions = new(Preferences.Default.Get("sound", true),
+        Math.Clamp(Preferences.Default.Get("sound-volume", 60), 0, 100), Preferences.Default.Get("sound-voice", true));
+    bool soundSettingsOpen, windowForeground = true;
 
     public GamePage()
     {
@@ -66,27 +70,23 @@ internal sealed class GamePage : ContentPage
             }
             ShowTitle();
         };
-        sound.Text = muted ? "効果音 OFF" : "効果音 ON";
-        sound.Clicked += (_, _) =>
-        {
-            muted = !muted;
-            if (muted) TableAudio.Stop();
-            Preferences.Default.Set("sound", !muted);
-            sound.Text = muted ? "効果音 OFF" : "効果音 ON";
-        };
+        UpdateSoundButton();
+        sound.Clicked += (_, _) => SaveAudio(audioOptions with { Enabled = !audioOptions.Enabled });
+        soundSetup.Clicked += async (_, _) => await OpenSoundSettings();
         speed.Clicked += async (_, _) =>
         {
             if (await ChangeProgress(runningProgress with { Speed = runningProgress.NextSpeed }))
             {
                 speed.Text = "速度 " + runningProgress.SpeedLabel;
-                if (runningProgress.Speed == "fast") TableAudio.Stop();
+                if (runningProgress.Speed == "fast") audio.Stop();
             }
         };
-        var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(8, 1) };
+        var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(8, 1) };
         header.Add(status, 0, 0);
         header.Add(speed, 1, 0);
         header.Add(sound, 2, 0);
-        header.Add(start, 3, 0);
+        header.Add(soundSetup, 3, 0);
+        header.Add(start, 4, 0);
         // Keep both control bands allocated throughout play. Showing a prompt must not resize the board.
         layout = new Grid { RowDefinitions = [new(new GridLength(HeaderHeight)), new(GridLength.Star), new(new GridLength(MinimumActionHeight))] };
         layout.SizeChanged += (_, _) =>
@@ -106,7 +106,7 @@ internal sealed class GamePage : ContentPage
         Grid.SetRowSpan(titlePanel, 2);
         Content = layout;
         ShowTitle();
-        Loaded += async (_, _) => await PrepareTitle();
+        Loaded += async (_, _) => { audio.Initialize(); await PrepareTitle(); };
     }
 
     void BuildTitle()
@@ -285,22 +285,27 @@ internal sealed class GamePage : ContentPage
     {
         discardOnCancel = true;
         active?.Cancel();
-        TableAudio.Stop();
+        audio.Stop();
     }
 
     public void Pause()
     {
+        windowForeground = false;
         foreground.Reset();
-        TableAudio.Stop();
+        audio.Stop();
     }
 
-    public void Resume() => foreground.Set();
+    public void Resume()
+    {
+        windowForeground = true;
+        if (!soundSettingsOpen) foreground.Set();
+    }
 
     public void CloseWindow()
     {
         // A destroyed Android window must release its worker while retaining the checkpoint.
         active?.Cancel();
-        TableAudio.Stop();
+        audio.Dispose();
     }
 
     async Task Play(bool restore)
@@ -389,6 +394,7 @@ internal sealed class GamePage : ContentPage
         }
         finally
         {
+            audio.Stop();
             ResetActions();
             active = null;
             activeCheckpoint = null;
@@ -441,7 +447,7 @@ internal sealed class GamePage : ContentPage
             {
                 token.ThrowIfCancellationRequested();
                 Render(state, kind, hands);
-                PlaySound(kind);
+                PlaySound(TableSounds.ForEvent(kind));
             }).GetAwaiter().GetResult();
             WaitDuration(runningProgress.EventDelay(kind), token);
         }, (result, indicators) =>
@@ -456,13 +462,14 @@ internal sealed class GamePage : ContentPage
                 ResetActions();
                 ShowResults(presentation.RoundResult(data, indicators, currentRound, settings.rules.counted_yakuman));
                 status.Text = "局結果";
-                PlaySound(data.GetProperty("reason").GetString() ?? "");
+                string? reason = data.GetProperty("reason").GetString();
+                PlaySound(TableSounds.ForResult(reason), reason is "ron" or "tsumo");
                 AddAction("次の局へ", () => next.TrySetResult());
                 AddAutoAdvance(true);
             }).GetAwaiter().GetResult();
             WaitForAdvance(next.Task, () => runningProgress.RoundDelay, token);
             checkpoint.RecordRoundAdvance(result);
-        }) { Drawn = () => { if (!checkpoint.IsReplaying && foreground.IsSet && runningProgress.Speed != "fast") MainThread.BeginInvokeOnMainThread(() => { if (!token.IsCancellationRequested) PlaySound("draw"); }); } };
+        }) { Drawn = () => { if (!checkpoint.IsReplaying && foreground.IsSet && runningProgress.Speed != "fast") MainThread.BeginInvokeOnMainThread(() => { if (!token.IsCancellationRequested) PlaySound(SoundEffect.Draw); }); } };
 
         Choice? Ask(object message)
         {
@@ -696,8 +703,35 @@ internal sealed class GamePage : ContentPage
 
     string PlayerName(int seat) => seat == 0 && !runningProgress.Observe ? "あなた" : matchNames[(seat + 3) % 4];
 
-    void PlaySound(string kind)
+    void UpdateSoundButton() => sound.Text = audioOptions.Enabled ? "効果音 ON" : "効果音 OFF";
+
+    void SaveAudio(AudioOptions options)
     {
-        if (!muted && foreground.IsSet && runningProgress.Speed != "fast") TableAudio.Play(kind);
+        if (options != audioOptions) audio.Stop();
+        audioOptions = options;
+        Preferences.Default.Set("sound", options.Enabled);
+        Preferences.Default.Set("sound-volume", options.Volume);
+        Preferences.Default.Set("sound-voice", options.Voice);
+        UpdateSoundButton();
+    }
+
+    async Task OpenSoundSettings()
+    {
+        if (soundSettingsOpen) return;
+        soundSettingsOpen = true;
+        foreground.Reset();
+        audio.Stop();
+        void Closed()
+        {
+            soundSettingsOpen = false;
+            if (windowForeground) foreground.Set();
+        }
+        try { await Navigation.PushModalAsync(new SoundSettingsPage(audioOptions, audio, SaveAudio, Closed)); }
+        catch { Closed(); throw; }
+    }
+
+    void PlaySound(SoundEffect? effect, bool announce = true)
+    {
+        if (foreground.IsSet) audio.Play(effect, audioOptions, runningProgress.Speed, announce);
     }
 }

@@ -5,16 +5,7 @@ namespace Mahjong.Gui;
 
 static class JapaneseCalls
 {
-    internal static string? Phrase(SoundEffect effect) => effect switch
-    {
-        SoundEffect.Pon => "ポン",
-        SoundEffect.Chi => "チー",
-        SoundEffect.Kan => "カン",
-        SoundEffect.Riichi => "リーチ",
-        SoundEffect.Ron => "ロン",
-        SoundEffect.Tsumo => "ツモ",
-        _ => null
-    };
+    internal static string? Phrase(SoundEffect effect) => TableSounds.Phrase(effect);
 
     // Keep the six short calls in memory. Never send text or audio outside the PC.
     static readonly Lazy<Dictionary<SoundEffect, short[]>> clips = new(Synthesize);

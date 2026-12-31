@@ -1,40 +1,200 @@
 using Android.Media;
+using Android.OS;
+using Android.Speech.Tts;
+using Mahjong.Gui;
+using SoundEffect = Mahjong.Gui.SoundEffect;
+using TextToSpeech = Android.Speech.Tts.TextToSpeech;
 
 namespace Mahjong.AndroidApp;
 
-internal static class TableAudio
+// All playback and queue changes run on the UI thread. The match worker never waits for audio.
+internal sealed class TableAudio : IDisposable
 {
-    static MediaPlayer? player;
+    sealed record Clip(SoundEffect Effect, float Volume, bool Speak);
+    readonly Queue<Clip> pending = new();
+    MediaPlayer? player;
+    TextToSpeech? speech;
+    InitListener? initListener;
+    SpeechListener? speechListener;
+    Clip? current;
+    string? utterance;
+    bool disposed;
 
-    public static void Play(string kind)
+    public bool VoiceAvailable { get; private set; }
+    public bool VoiceChecked { get; private set; }
+    public event Action? VoiceAvailabilityChanged;
+
+    public void Initialize()
     {
-        var name = kind switch
-        {
-            "discard" => "Discard", "draw" => "Draw", "chi" => "Chi", "pon" => "Pon",
-            "ankan" or "kakan" or "daiminkan" => "Kan", "riichi" => "Riichi",
-            "ron" => "Ron", "tsumo" => "Tsumo", "exhaustive" => "DrawEnd", _ => null
-        };
-        if (name == null) return;
-        Stop();
+        if (disposed || speech != null || VoiceChecked) return;
         try
         {
-            using var fd = global::Android.App.Application.Context.Assets!.OpenFd($"effects/{name}.wav")!;
-            player = new MediaPlayer();
-            player.SetDataSource(fd.FileDescriptor, fd.StartOffset, fd.Length);
-            player.SetVolume(.6f, .6f);
-            player.Prepare();
-            player.Start();
+            initListener = new InitListener(this);
+            speech = new TextToSpeech(global::Android.App.Application.Context, initListener);
         }
-        catch (Exception)
+        catch (Exception) { CheckVoice(OperationResult.Error); }
+    }
+
+    void CheckVoice(OperationResult result)
+    {
+        if (disposed) return;
+        try
         {
-            Stop();
+            if (result == OperationResult.Success && speech != null)
+            {
+                // Prefer an installed Japanese voice. No network voice or download is required for play.
+                var voice = speech.Voices?.Where(v => v.Locale?.Language == "ja" && !v.IsNetworkConnectionRequired
+                    && !(v.Features?.Contains("notInstalled") ?? false))
+                    .OrderByDescending(v => v.Locale?.Country == "JP").FirstOrDefault();
+                if (voice != null && speech.SetVoice(voice) == OperationResult.Success)
+                {
+                    speechListener = new SpeechListener(this);
+                    VoiceAvailable = speech.SetOnUtteranceProgressListener(speechListener) == OperationResult.Success;
+                    speech.SetPitch(1.122462f); // Two semitones above the default.
+                    speech.SetSpeechRate(1.2f);
+                }
+            }
+        }
+        catch (Exception) { VoiceAvailable = false; }
+        VoiceChecked = true;
+        VoiceAvailabilityChanged?.Invoke();
+    }
+
+    public void Play(SoundEffect? effect, AudioOptions options, string speed, bool announce = true)
+    {
+        if (disposed || effect is not SoundEffect value || !options.Audible(speed)) return;
+        pending.Enqueue(new Clip(value, options.Volume / 100f, options.Speak(value, announce)));
+        Next();
+    }
+
+    void Next()
+    {
+        if (current != null || disposed) return;
+        while (pending.TryDequeue(out var clip))
+        {
+            current = clip;
+            if (clip.Speak && VoiceAvailable && speech != null && TableSounds.Phrase(clip.Effect) is string phrase)
+            {
+                string id = Guid.NewGuid().ToString("N");
+                utterance = id;
+                try
+                {
+                    using var parameters = new Bundle();
+                    parameters.PutFloat(TextToSpeech.Engine.KeyParamVolume, clip.Volume);
+                    if (speech.Speak(phrase, QueueMode.Flush, parameters, id) == OperationResult.Success)
+                    {
+                        _ = SpeechTimeout(id);
+                        return;
+                    }
+                }
+                catch (Exception) { }
+                utterance = null;
+            }
+            if (PlayWave(clip)) return;
+            current = null;
         }
     }
 
-    public static void Stop()
+    async Task SpeechTimeout(string id)
     {
-        player?.Release();
-        player?.Dispose();
+        await Task.Delay(5000);
+        // A failed or disconnected engine must not block subsequent tile sounds.
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (utterance != id) return;
+            utterance = null;
+            try { speech?.Stop(); } catch (Exception) { }
+            FallbackWave();
+        });
+    }
+
+    void SpeechFinished(string? id, bool success)
+    {
+        if (id == null || utterance != id) return;
+        utterance = null;
+        if (!success) { FallbackWave(); return; }
+        current = null;
+        Next();
+    }
+
+    void FallbackWave()
+    {
+        if (current is Clip clip && PlayWave(clip)) return;
+        current = null;
+        Next();
+    }
+
+    bool PlayWave(Clip clip)
+    {
+        try
+        {
+            using var fd = global::Android.App.Application.Context.Assets!.OpenFd($"effects/{clip.Effect}.wav")!;
+            var output = new MediaPlayer();
+            player = output;
+            output.Completion += (_, _) => WaveFinished(output);
+            output.Error += (_, args) => { args.Handled = true; WaveFinished(output); };
+            output.SetDataSource(fd.FileDescriptor, fd.StartOffset, fd.Length);
+            output.SetVolume(clip.Volume, clip.Volume);
+            output.Prepare();
+            output.Start();
+            return true;
+        }
+        catch (Exception)
+        {
+            ReleaseWave();
+            return false;
+        }
+    }
+
+    void WaveFinished(MediaPlayer output)
+    {
+        if (!ReferenceEquals(player, output)) return;
+        ReleaseWave();
+        current = null;
+        Next();
+    }
+
+    void ReleaseWave()
+    {
+        var output = player;
         player = null;
+        if (output == null) return;
+        try { output.Release(); } catch (Exception) { }
+        output.Dispose();
+    }
+
+    public void Stop()
+    {
+        pending.Clear();
+        current = null;
+        utterance = null;
+        try { speech?.Stop(); } catch (Exception) { }
+        ReleaseWave();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Stop();
+        try { speech?.Shutdown(); } catch (Exception) { }
+        speech?.Dispose();
+        speech = null;
+        initListener?.Dispose();
+        speechListener?.Dispose();
+    }
+
+    sealed class InitListener(TableAudio owner) : Java.Lang.Object, TextToSpeech.IOnInitListener
+    {
+        public void OnInit(OperationResult status) => MainThread.BeginInvokeOnMainThread(() => owner.CheckVoice(status));
+    }
+
+    sealed class SpeechListener(TableAudio owner) : UtteranceProgressListener
+    {
+        public override void OnStart(string? utteranceId) { }
+        public override void OnDone(string? utteranceId) => MainThread.BeginInvokeOnMainThread(() => owner.SpeechFinished(utteranceId, true));
+        [Obsolete("Compatibility callback for Android speech engines.")]
+        public override void OnError(string? utteranceId) => MainThread.BeginInvokeOnMainThread(() => owner.SpeechFinished(utteranceId, false));
+        public override void OnError(string? utteranceId, TextToSpeechError errorCode) => MainThread.BeginInvokeOnMainThread(() => owner.SpeechFinished(utteranceId, false));
     }
 }

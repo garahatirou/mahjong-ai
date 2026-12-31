@@ -35,18 +35,10 @@ sealed record SoundOptions(bool Enabled = true, int Volume = 60, bool Voice = tr
 
 sealed partial class SoundBar : UserControl
 {
-    static readonly (SoundEffect Sound, string Label)[] choices =
-    [
-        (SoundEffect.Discard, "打牌"), (SoundEffect.Draw, "ツモ（摸牌）"),
-        (SoundEffect.Chi, "チー"), (SoundEffect.Pon, "ポン"), (SoundEffect.Kan, "槓"),
-        (SoundEffect.Riichi, "リーチ"), (SoundEffect.Ron, "ロン和了"),
-        (SoundEffect.Tsumo, "ツモ和了"), (SoundEffect.DrawEnd, "流局")
-    ];
-
     public SoundBar()
     {
         InitializeComponent();
-        selection.ItemsSource = choices.Select(c => c.Label).ToArray();
+        selection.ItemsSource = TableSounds.Choices.Select(c => c.Label).ToArray();
         selection.SelectedIndex = 0;
         Loaded += async (_, _) =>
         {
@@ -96,7 +88,7 @@ sealed partial class SoundBar : UserControl
     void PreviewSound(object sender, RoutedEventArgs e)
     {
         if (selection.SelectedIndex < 0 || !Playback.IsCompleted) return;
-        Play(choices[selection.SelectedIndex].Sound, PlaySpeed.Standard);
+        Play(TableSounds.Choices[selection.SelectedIndex].Sound, PlaySpeed.Standard);
     }
 
     internal Task Playback { get; private set; } = Task.CompletedTask;
@@ -119,29 +111,8 @@ sealed partial class SoundBar : UserControl
     }
 }
 
-enum SoundEffect { Discard, Draw, Chi, Pon, Kan, Riichi, Ron, Tsumo, DrawEnd }
-
-static class TableSounds
+static partial class TableSounds
 {
-    public static SoundEffect? ForEvent(string kind) => kind switch
-    {
-        "discard" => SoundEffect.Discard,
-        "chi" => SoundEffect.Chi,
-        "pon" => SoundEffect.Pon,
-        "ankan" or "kakan" or "daiminkan" => SoundEffect.Kan,
-        "riichi" => SoundEffect.Riichi,
-        _ => null
-    };
-
-    public static SoundEffect? ForResult(string? reason) => reason switch
-    {
-        "ron" => SoundEffect.Ron,
-        "tsumo" or "nagashi_mangan" => SoundEffect.Tsumo,
-        "exhaustive" or "kyuushu_kyuuhai" or "four_winds" or "four_honors" or "four_same"
-            or "four_riichi" or "four_kans" or "triple_ron" => SoundEffect.DrawEnd,
-        _ => null
-    };
-
     internal static byte[] Wave(SoundEffect effect, int volume, bool announce = false)
     {
         if (announce && JapaneseCalls.Find(effect) is { } speech)
