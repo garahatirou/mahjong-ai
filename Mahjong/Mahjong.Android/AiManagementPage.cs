@@ -14,12 +14,13 @@ internal sealed record AiSeatSetting(string Name, string? Module)
         try
         {
             string json = Preferences.Default.Get("ai-settings", "");
-            if (!string.IsNullOrEmpty(json) && JsonSerializer.Deserialize<AiSeatSetting[]>(json) is { Length: 3 } saved && saved.All(s => s != null))
-                return saved.Select((s, i) => s with { Name = NormalizeName(s.Name, i + 1) }).ToArray();
+            if (!string.IsNullOrEmpty(json) && JsonSerializer.Deserialize<AiSeatSetting[]>(json) is { } saved && saved.Length is 3 or 4 && saved.All(s => s != null))
+                return Enumerable.Range(0, 4).Select(i => i < saved.Length ? saved[i] with { Name = NormalizeName(saved[i].Name, i + 1) }
+                    : new AiSeatSetting(DefaultName(i + 1), null)).ToArray();
         }
         catch (JsonException) { }
         // Migrate the seat-specific selections saved by v1.1 and v1.2.
-        return Enumerable.Range(1, 3).Select(i => new AiSeatSetting(DefaultName(i), Preferences.Default.Get<string?>($"ai-module-{i}", null))).ToArray();
+        return Enumerable.Range(1, 4).Select(i => new AiSeatSetting(DefaultName(i), Preferences.Default.Get<string?>($"ai-module-{i}", null))).ToArray();
     }
 
     public static void Save(AiSeatSetting[] settings) => Preferences.Default.Set("ai-settings", JsonSerializer.Serialize(settings));
@@ -34,31 +35,33 @@ internal sealed class AiManagementPage : ContentPage
     static readonly Color Red = Color.FromArgb("#FFAE9D");
     readonly RuleOptions rules;
     readonly AiSeatSetting[] draft;
-    readonly Entry[] names = new Entry[3];
-    readonly Label[] modules = new Label[3], results = new Label[3];
-    readonly Button[] choose = new Button[3], test = new Button[3];
+    readonly int seatCount;
+    readonly Entry[] names = new Entry[4];
+    readonly Label[] modules = new Label[4], results = new Label[4];
+    readonly Button[] choose = new Button[4], test = new Button[4];
     readonly Button testAll = Button("全席テスト"), stop = Button("テスト中止"), cancel = Button("キャンセル"), apply = Button("設定する", true);
     CancellationTokenSource? testing;
     bool choosing;
 
-    public AiManagementPage(AiSeatSetting[] initial, RuleOptions rules, Action<AiSeatSetting[]> save)
+    public AiManagementPage(AiSeatSetting[] initial, RuleOptions rules, bool observe, Action<AiSeatSetting[]> save)
     {
         draft = (AiSeatSetting[])initial.Clone();
+        seatCount = observe ? 4 : 3;
         this.rules = rules;
         BackgroundColor = Color.FromArgb("#0B292E");
         var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(12, 5), ColumnSpacing = 6 };
         header.Add(Label("AI管理", 21, Gold, true)); header.Add(testAll, 1); header.Add(stop, 2);
-        testAll.Clicked += async (_, _) => await Test([0, 1, 2]);
+        testAll.Clicked += async (_, _) => await Test(Enumerable.Range(0, seatCount).ToArray());
         stop.Clicked += (_, _) => testing?.Cancel();
         stop.IsVisible = false;
         var content = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(12, 5) };
-        for (int i = 0; i < draft.Length; i++) content.Add(BuildSeat(i));
+        for (int i = 0; i < seatCount; i++) content.Add(BuildSeat(i));
         var footer = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(12, 5), ColumnSpacing = 6 };
         footer.Add(Label("設定は新しい対局から適用されます。", 13, Mint)); footer.Add(cancel, 1); footer.Add(apply, 2);
         cancel.Clicked += async (_, _) => await Navigation.PopModalAsync();
         apply.Clicked += async (_, _) =>
         {
-            for (int i = 0; i < draft.Length; i++) draft[i] = draft[i] with { Name = AiSeatSetting.NormalizeName(names[i].Text, i + 1) };
+            for (int i = 0; i < seatCount; i++) draft[i] = draft[i] with { Name = AiSeatSetting.NormalizeName(names[i].Text, i + 1) };
             save((AiSeatSetting[])draft.Clone());
             await Navigation.PopModalAsync();
         };
@@ -158,7 +161,7 @@ internal sealed class AiManagementPage : ContentPage
                 ModuleTestResult result;
                 try
                 {
-                    var config = new SeatConfig(i + 1, draft[i].Module ?? "embedded:BasicAI", [], AiSeatSetting.NormalizeName(names[i].Text, i + 1));
+                    var config = new SeatConfig((i + 1) % 4, draft[i].Module ?? "embedded:BasicAI", [], AiSeatSetting.NormalizeName(names[i].Text, i + 1));
                     Func<IPlayerModule> factory;
                     if (draft[i].Module is string path)
                     {
@@ -196,7 +199,7 @@ internal sealed class AiManagementPage : ContentPage
     void SetBusy(bool busy)
     {
         testAll.IsEnabled = apply.IsEnabled = cancel.IsEnabled = !busy;
-        for (int i = 0; i < draft.Length; i++) names[i].IsEnabled = choose[i].IsEnabled = test[i].IsEnabled = !busy;
+        for (int i = 0; i < seatCount; i++) names[i].IsEnabled = choose[i].IsEnabled = test[i].IsEnabled = !busy;
     }
 
     protected override bool OnBackButtonPressed()

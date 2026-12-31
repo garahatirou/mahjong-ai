@@ -6,22 +6,24 @@ internal sealed class MatchSettingsPage : ContentPage
     static readonly Color Gold = Color.FromArgb("#F3CC7A");
     readonly VerticalStackLayout fields = new() { Spacing = 5, Padding = new Thickness(15, 4) };
     readonly ScrollView scroll;
-    readonly string[] playerNames;
+    readonly string[] aiNames;
     readonly Label error = new() { TextColor = Color.FromArgb("#FFAE9D"), FontSize = 13 };
     RuleOptions rules;
-    int category;
+    ProgressOptions progress;
+    int category = 7;
 
-    public MatchSettingsPage(RuleOptions initial, Action<RuleOptions> save, string[] aiNames)
+    public MatchSettingsPage(RuleOptions initial, ProgressOptions initialProgress, Action<RuleOptions, ProgressOptions> save, string[] aiNames)
     {
         rules = initial;
-        playerNames = ["あなた", .. aiNames];
+        progress = initialProgress;
+        this.aiNames = aiNames;
         BackgroundColor = Color.FromArgb("#0B292E");
         scroll = new ScrollView { Content = fields };
         var tabs = new HorizontalStackLayout { Spacing = 6, Padding = new Thickness(10, 4) };
-        string[] categories = ["対局・基本", "複数ロン", "トビ終了", "途中流局", "得点計算", "ローカル役", "特殊ルール"];
+        string[] categories = ["対局進行", "対局・基本", "複数ロン", "トビ終了", "途中流局", "得点計算", "ローカル役", "特殊ルール"];
         for (int i = 0; i < categories.Length; i++)
         {
-            int index = i;
+            int index = (i + 7) % 8;
             var tab = Button(categories[i]);
             tab.Clicked += async (_, _) => { category = index; Build(); await scroll.ScrollToAsync(0, 0, false); };
             tabs.Add(tab);
@@ -40,7 +42,7 @@ internal sealed class MatchSettingsPage : ContentPage
         var apply = Button("設定する", true);
         apply.Clicked += async (_, _) =>
         {
-            try { rules.Validate(); save(rules); await Navigation.PopModalAsync(); }
+            try { rules.Validate(); progress.Validate(); save(rules, progress); await Navigation.PopModalAsync(); }
             catch (Exception ex) { error.Text = ex.Message; }
         };
         var footer = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(10, 5), ColumnSpacing = 6 };
@@ -82,6 +84,17 @@ internal sealed class MatchSettingsPage : ContentPage
         fields.Children.Clear(); error.Text = "";
         switch (category)
         {
+            case 7:
+                Choose("プレイヤー構成", progress.Observe ? 1 : 0, i => progress = progress with { Observe = i == 1 }, "人間1人・AI3人", "AI4人（観戦）");
+                Choose("打牌速度", progress.Speed switch { "standard" => 0, "medium" => 1, _ => 2 }, i => progress = progress with { Speed = new[] { "standard", "medium", "fast" }[i] }, "標準", "中速", "高速");
+                int[] delays = Settings.ResultDelays.ToArray();
+                string[] labels = delays.Select(ProgressOptions.DelayLabel).ToArray();
+                Choose("局結果の自動送り", Array.IndexOf(delays, progress.RoundDelay), i => progress = progress with { RoundDelay = delays[i] }, labels);
+                Choose("最終結果の自動送り", Array.IndexOf(delays, progress.FinalDelay), i => progress = progress with { FinalDelay = delays[i] }, labels);
+                var length = new Entry { Text = progress.Length > 0 ? progress.Length.ToString() : "", Keyboard = Keyboard.Numeric, TextColor = Cream, BackgroundColor = Color.FromArgb("#234540") };
+                length.TextChanged += (_, e) => progress = progress with { Length = int.TryParse(e.NewTextValue, out int value) ? value : 0 };
+                Row("連続対局数", length);
+                break;
             case 0:
                 Choose("対局形式", rules.east_only ? 1 : 0, i => rules = rules with { east_only = i == 1 }, "東南戦", "東風戦");
                 Choose("対局進行・順位精算", rules.m_league ? 0 : 1, i => rules = rules with { m_league = i == 0 }, "Mリーグ方式", "標準方式");
@@ -147,7 +160,8 @@ internal sealed class MatchSettingsPage : ContentPage
             case 6:
                 Choose("割れ目", (int)rules.wareme.mode, i => rules = rules with { wareme = rules.wareme with { mode = (WaremeMode)i } }, "なし", "割れ目（2倍）", "大割れ目（2倍・4倍）", "常時4倍");
                 Choose("決定方法", (int)rules.wareme.method, i => rules = rules with { wareme = rules.wareme with { method = (WaremeMethod)i } }, "サイコロ", "完全ランダム", "プレイヤー指定");
-                Choose("対象プレイヤー", rules.wareme.seat, i => rules = rules with { wareme = rules.wareme with { seat = i } }, playerNames);
+                Choose("対象プレイヤー", rules.wareme.seat, i => rules = rules with { wareme = rules.wareme with { seat = i } },
+                    [progress.Observe ? aiNames[3] : "あなた", .. aiNames.Take(3)]);
                 Toggle("親が変わるまで割れ目維持", rules.wareme.keep, v => rules = rules with { wareme = rules.wareme with { keep = v } });
                 Toggle("本場への倍率適用", rules.wareme.apply_honba, v => rules = rules with { wareme = rules.wareme with { apply_honba = v } });
                 Toggle("流し満貫への倍率適用", rules.wareme.apply_nagashi, v => rules = rules with { wareme = rules.wareme with { apply_nagashi = v } });

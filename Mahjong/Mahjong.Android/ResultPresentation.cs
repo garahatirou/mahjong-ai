@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Mahjong.Gui;
 
 namespace Mahjong.AndroidApp;
 
@@ -112,24 +113,48 @@ internal sealed class ResultPresentation(Func<string, ImageSource> tileSource, F
         return page;
     }
 
-    public View FinalResult(MatchResult match, IReadOnlyList<RoundSummary> rounds, bool eastOnly)
+    public View FinalResult(MatchResult match, Series series, bool eastOnly)
     {
         var page = Page();
-        page.Add(Text(eastOnly ? "東風戦終了" : "半荘終了", 22, Gold, true));
+        string format = eastOnly ? "東風戦" : "半荘";
+        page.Add(Text($"{series.Completed} / {series.Length} {format}終了", 22, Gold, true));
+        page.Add(Text("今回の順位", 16, Mint, true));
         page.Add(Scores(match.results.OrderBy(r => r.rank).Select(r => (r.seat, $"{r.rank}位　{Name(r.seat)}", $"{r.score:N0}点", $"{r.points:+0.0;-0.0;0.0}pt"))));
+        page.Add(Text($"通算成績　途中流局 {series.Aborts}回", 18, Gold, true));
+        var totalsGrid = new Grid { ColumnDefinitions = [new(new GridLength(1.6, GridUnitType.Star)), new(new GridLength(1, GridUnitType.Star)),
+            new(new GridLength(1.5, GridUnitType.Star)), new(new GridLength(1.4, GridUnitType.Star)), new(new GridLength(1.1, GridUnitType.Star))], ColumnSpacing = 8, RowSpacing = 3, Padding = new Thickness(6) };
+        string[] headers = ["プレイヤー", "ポイント", "1着/2着/3着/4着", "和了/放銃/鳴き", "最高受取点"];
+        totalsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        for (int column = 0; column < headers.Length; column++) totalsGrid.Add(Text(headers[column], 12, Mint, true), column, 0);
+        int rank = 0;
+        var order = Enumerable.Range(0, 4).OrderByDescending(i => series.Seats[i].Points).ToArray();
+        foreach (int seat in order)
+        {
+            var totals = series.Seats[seat];
+            rank++;
+            totalsGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            totalsGrid.Add(Text($"{rank}　{Name(seat)}", 15, Cream, true), 0, rank);
+            totalsGrid.Add(Text($"{totals.Points:+0.0;-0.0;0.0}", 15, Gold, true), 1, rank);
+            totalsGrid.Add(Text(string.Join(" / ", totals.Placements), 14), 2, rank);
+            totalsGrid.Add(Text($"{totals.Wins} / {totals.DealIns} / {totals.Calls}", 14), 3, rank);
+            totalsGrid.Add(Text($"{totals.HighestReceived:N0}点", 14), 4, rank);
+        }
+        page.Add(totalsGrid);
         page.Add(Text("各プレイヤーの最高得点の手", 18, Gold, true));
-        foreach (var standing in match.results.OrderBy(r => r.rank))
+        foreach (int seat in order)
         {
             var card = Section();
-            var best = rounds.SelectMany(round => round.Wins.Where(hand => hand.Seat == standing.seat).Select(hand => (Round: round, Hand: hand)))
-                .OrderByDescending(item => item.Hand.Points).FirstOrDefault();
-            card.Add(Text(Name(standing.seat), 17, Gold, true));
-            if (best.Hand == null) card.Add(Text("和了なし", 15, Mint));
+            var totals = series.Seats[seat];
+            var best = totals.Best;
+            card.Add(Text(Name(seat), 17, Gold, true));
+            if (totals.WaremeRounds > 0 || totals.Busts > 0 || totals.Knockouts > 0 || totals.Awards != 0)
+                card.Add(Text($"割れ目 {totals.WaremeRounds}局　追加収支 {totals.WaremeDelta:+#,0;-#,0;0}点　飛ばし {totals.Knockouts}　トビ {totals.Busts}　トビ賞 {totals.Awards:+0.0;-0.0;0.0}pt", 13, Mint));
+            if (best == null) card.Add(Text("和了なし", 15, Mint));
             else
             {
                 var round = best.Round;
                 var hand = best.Hand;
-                card.Add(Text($"{"東南西"[round.Index / 4]}{round.Index % 4 + 1}局 {round.Honba}本場　{(round.Discarder == null ? "ツモ" : "ロン")}　{hand.Points:N0}点", 16));
+                card.Add(Text($"第{best.MatchNumber}対局　{"東南西"[round.Index / 4]}{round.Index % 4 + 1}局 {round.Honba}本場　{(round.Discarder == null ? "ツモ" : "ロン")}　{hand.Points:N0}点", 16));
                 card.Add(TileRow(hand.Hand, hand.Melds, hand.Last));
                 card.Add(Text(string.Join("・", hand.Yaku), 15, Mint));
                 Indicators(card, round.DoraIndicators ?? [], hand.UraIndicators ?? []);

@@ -36,6 +36,11 @@ if (args.FirstOrDefault() == "--android-replay")
     ReplayTests.Run();
     return;
 }
+if (args.FirstOrDefault() == "--android-series")
+{
+    EmbeddedTests.CheckSeries(args.ElementAtOrDefault(1));
+    return;
+}
 #endif
 if (args.FirstOrDefault() is "--stress" or "--stress-rules" or "--stress-single")
 {

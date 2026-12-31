@@ -70,6 +70,7 @@ public sealed class LiveGame(Settings settings)
             {
                 if (config.seat == humanSeat) continue;
                 try { bots[config.seat].Start(config); }
+                catch (OperationCanceledException ex) when (ex.CancellationToken.IsCancellationRequested) { throw; }
                 catch (Exception e)
                 {
                     Fault(config.seat, "startup", e.Message);

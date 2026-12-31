@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Maui.Graphics.Platform;
+using Mahjong.Gui;
 
 namespace Mahjong.AndroidApp;
 
@@ -11,6 +12,7 @@ internal sealed class GamePage : ContentPage
     readonly Label status = new() { Text = "人間1人・AI3人　東南戦", TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation };
     readonly Button start = new() { Text = "対局開始", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(12, 0), FontSize = 14 };
     readonly Button sound = new() { Text = "効果音 ON", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(12, 0), FontSize = 14 };
+    readonly Button speed = new() { Text = "速度 標準", HeightRequest = 36, MinimumHeightRequest = 36, Padding = new Thickness(10, 0), FontSize = 14, IsVisible = false };
     readonly HorizontalStackLayout actions = new() { Spacing = 6, Padding = new Thickness(4, 0) };
     readonly HorizontalStackLayout secondaryActions = new() { Spacing = 6, Padding = new Thickness(4, 0) };
     readonly Grid actionBar = new() { IsVisible = false, ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)] };
@@ -25,6 +27,10 @@ internal sealed class GamePage : ContentPage
     readonly Button replayHistory = new() { Text = "牌譜管理", BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White, IsEnabled = false };
     readonly Label ruleSummary = new() { FontSize = 16, TextColor = Color.FromArgb("#F3CC7A"), HorizontalTextAlignment = TextAlignment.Center };
     RuleOptions configuredRules = LoadRules();
+    ProgressOptions configuredProgress = LoadProgress();
+    volatile ProgressOptions runningProgress = new();
+    MatchCheckpoint? activeCheckpoint;
+    int gameNumber;
     readonly Label aiSummary = new() { FontSize = 12, TextColor = Color.FromArgb("#FFF4D8"), HorizontalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation, MaximumWidthRequest = 440 };
     AiSeatSetting[] aiSettings = AiSeatSetting.Load();
     string[] matchNames = Enumerable.Range(1, 3).Select(AiSeatSetting.DefaultName).ToArray();
@@ -37,6 +43,7 @@ internal sealed class GamePage : ContentPage
     bool loadingTitle;
     Request? request;
     TaskCompletionSource<Choice>? decision;
+    TaskCompletionSource? finalAcknowledgement;
     int? selectedTile;
     bool muted = !Preferences.Default.Get("sound", true);
 
@@ -51,6 +58,7 @@ internal sealed class GamePage : ContentPage
         };
         start.Clicked += async (_, _) =>
         {
+            if (finalAcknowledgement is { } final) { final.TrySetResult(); return; }
             if (active != null)
             {
                 if (await DisplayAlertAsync("対局中断", "現在の対局と再開用の記録を終了しますか？", "終了", "続ける")) Interrupt();
@@ -66,10 +74,19 @@ internal sealed class GamePage : ContentPage
             Preferences.Default.Set("sound", !muted);
             sound.Text = muted ? "効果音 OFF" : "効果音 ON";
         };
-        var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(8, 1) };
+        speed.Clicked += async (_, _) =>
+        {
+            if (await ChangeProgress(runningProgress with { Speed = runningProgress.NextSpeed }))
+            {
+                speed.Text = "速度 " + runningProgress.SpeedLabel;
+                if (runningProgress.Speed == "fast") TableAudio.Stop();
+            }
+        };
+        var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)], Padding = new Thickness(8, 1) };
         header.Add(status, 0, 0);
-        header.Add(sound, 1, 0);
-        header.Add(start, 2, 0);
+        header.Add(speed, 1, 0);
+        header.Add(sound, 2, 0);
+        header.Add(start, 3, 0);
         // Keep both control bands allocated throughout play. Showing a prompt must not resize the board.
         layout = new Grid { RowDefinitions = [new(new GridLength(HeaderHeight)), new(GridLength.Star), new(new GridLength(MinimumActionHeight))] };
         layout.SizeChanged += (_, _) =>
@@ -108,16 +125,18 @@ internal sealed class GamePage : ContentPage
         management.Add(configureRules);
         management.Add(replayHistory);
         replayHistory.Clicked += async (_, _) => await OpenReplayHistory();
-        configureAI.Clicked += async (_, _) => await Navigation.PushModalAsync(new AiManagementPage(aiSettings, configuredRules, settings =>
+        configureAI.Clicked += async (_, _) => await Navigation.PushModalAsync(new AiManagementPage(aiSettings, configuredRules, configuredProgress.Observe, settings =>
         {
             AiSeatSetting.Save(settings);
             aiSettings = settings;
             UpdateTitleButtons();
         }));
-        configureRules.Clicked += async (_, _) => await Navigation.PushModalAsync(new MatchSettingsPage(configuredRules, rules =>
+        configureRules.Clicked += async (_, _) => await Navigation.PushModalAsync(new MatchSettingsPage(configuredRules, configuredProgress, (rules, progress) =>
         {
             configuredRules = rules;
+            configuredProgress = progress;
             Preferences.Default.Set("match-rules", JsonSerializer.Serialize(rules));
+            Preferences.Default.Set("match-progress", JsonSerializer.Serialize(progress));
             UpdateTitleButtons();
         }, aiSettings.Select(s => s.Name).ToArray()));
         newMatch.Clicked += async (_, _) =>
@@ -183,10 +202,10 @@ internal sealed class GamePage : ContentPage
         resumeMatch.IsVisible = hasSave;
         newMatch.IsEnabled = resumeMatch.IsEnabled = table.Images.Count == 38;
         replayHistory.IsEnabled = table.Images.Count == 38;
-        aiSummary.Text = string.Join("　", aiSettings.Select(s => $"{s.Name}：{(s.Module == null ? "内蔵" : "Python")}"));
+        aiSummary.Text = string.Join("　", aiSettings.Take(configuredProgress.Observe ? 4 : 3).Select(s => $"{s.Name}：{(s.Module == null ? "内蔵" : "Python")}"));
         string format = configuredRules.east_only ? "東風戦" : "東南戦";
         ruleSummary.Text = $"{(configuredRules.m_league ? "Mリーグ方式" : "標準方式")}　{format}";
-        if (active == null) status.Text = "人間1人・AI3人　" + format;
+        if (active == null) status.Text = $"{(configuredProgress.Observe ? "AI4人・観戦" : "人間1人・AI3人")}　{format}　{configuredProgress.Length}対局";
     }
 
     async Task OpenReplayHistory()
@@ -196,7 +215,11 @@ internal sealed class GamePage : ContentPage
         bool completedOnly = false;
         if (File.Exists(checkpointPath))
         {
-            try { hiddenSeed = MatchCheckpoint.Load(checkpointPath).Seed; }
+            try
+            {
+                var checkpoint = MatchCheckpoint.Load(checkpointPath);
+                if (!checkpoint.AwaitingAdvance) hiddenSeed = checkpoint.Seed;
+            }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
             { completedOnly = true; }
         }
@@ -218,12 +241,40 @@ internal sealed class GamePage : ContentPage
         catch (InvalidDataException) { return RuleOptions.Default; }
     }
 
+    static ProgressOptions LoadProgress()
+    {
+        try
+        {
+            string json = Preferences.Default.Get("match-progress", "");
+            var options = string.IsNullOrEmpty(json) ? new ProgressOptions() : JsonSerializer.Deserialize<ProgressOptions>(json) ?? new();
+            options.Validate();
+            return options;
+        }
+        catch (JsonException) { return new(); }
+        catch (InvalidDataException) { return new(); }
+    }
+
+    async Task<bool> ChangeProgress(ProgressOptions options)
+    {
+        try
+        {
+            if (activeCheckpoint is not { } checkpoint) return false;
+            checkpoint.UpdateProgress(options);
+            runningProgress = options;
+            configuredProgress = configuredProgress with { Speed = options.Speed, RoundDelay = options.RoundDelay, FinalDelay = options.FinalDelay };
+            Preferences.Default.Set("match-progress", JsonSerializer.Serialize(configuredProgress));
+            return true;
+        }
+        catch (Exception ex) { await DisplayAlertAsync("対局進行", ex.Message, "閉じる"); return false; }
+    }
+
     void ShowTitle()
     {
         ResetActions();
         HideResults();
         titlePanel.IsVisible = true;
         start.IsVisible = false;
+        speed.IsVisible = false;
         UpdateTitleButtons();
     }
 
@@ -260,6 +311,7 @@ internal sealed class GamePage : ContentPage
         titlePanel.IsVisible = false;
         start.IsVisible = true;
         start.Text = "中断";
+        speed.IsVisible = false;
         status.Text = restore ? "保存された対局を再現中" : "対局準備中";
         table.Clear();
         HideResults();
@@ -270,72 +322,55 @@ internal sealed class GamePage : ContentPage
             using var config = await FileSystem.OpenAppPackageFileAsync("basic.json");
             using var json = await JsonDocument.ParseAsync(config, cancellationToken: token);
             var strategy = json.RootElement.GetProperty("strategy").Clone();
+            int seatCount = configuredProgress.Observe ? 4 : 3;
             checkpoint = restore ? MatchCheckpoint.Load(checkpointPath) : MatchCheckpoint.Create(checkpointPath, MatchSeed.Next(),
-                aiSettings.Select(s => s.Module).ToArray(), configuredRules, aiSettings.Select(s => s.Name).ToArray());
-            string?[] modules = checkpoint.Modules;
+                aiSettings.Take(seatCount).Select(s => s.Module).ToArray(), configuredRules, aiSettings.Take(seatCount).Select(s => s.Name).ToArray(), configuredProgress);
+            activeCheckpoint = checkpoint;
+            runningProgress = checkpoint.Progress;
             matchNames = checkpoint.Names;
-            if (modules.Any(m => m != null)) await PythonRuntime.PrepareAsync(token);
-            SeatConfig[] players = [new(0, null, [], "あなた"), .. Enumerable.Range(1, 3).Select(i => new SeatConfig(i, modules[i - 1] ?? "embedded:BasicAI", [], PlayerName(i)))];
-            var settings = new Settings("test", 5000, players) { rules = checkpoint.Rules };
-            var rounds = new List<RoundSummary>();
+            speed.Text = "速度 " + runningProgress.SpeedLabel;
+            speed.IsVisible = true;
+            if (checkpoint.Modules.Any(m => m != null)) await PythonRuntime.PrepareAsync(token);
+            var series = new Series(checkpoint.Progress.Length);
+            foreach (var finished in checkpoint.Finished) series.Complete(finished.Result, finished.Rounds);
             var presentation = new ResultPresentation(code => ImageSource.FromStream(() => new MemoryStream(tileAssets[code])), PlayerName);
-            var game = new LiveGame(settings) { PlayerModuleFactory = config => modules[config.seat - 1] is string script
-                ? new PythonModule(script, settings.response_timeout_ms, checkpoint, token) : new EmbeddedModule(strategy),
-                RoundFinished = (_, round) => rounds.Add(round.Summary()) };
-            string currentRound = "";
-            var viewer = new TableViewer(0, (state, kind, _) =>
+            while (true)
             {
-                foreground.Wait(token);
-                var info = JsonSerializer.SerializeToElement(state.round);
-                string wind = info.GetProperty("wind").GetString() switch { "east" => "東", "south" => "南", _ => "西" };
-                currentRound = $"{wind}{info.GetProperty("number")}局 {info.GetProperty("honba")}本場";
-                if (checkpoint.IsReplaying) return;
-                MainThread.InvokeOnMainThreadAsync(() =>
+                token.ThrowIfCancellationRequested();
+                if (!checkpoint.AwaitingAdvance)
                 {
-                    token.ThrowIfCancellationRequested();
-                    Render(state, kind);
-                    PlaySound(kind);
-                }).GetAwaiter().GetResult();
-                token.WaitHandle.WaitOne(kind == "discard" ? 330 : ActionName(kind) != null ? 1100 : 550);
-                foreground.Wait(token);
-            }, (result, indicators) =>
-            {
-                foreground.Wait(token);
-                if (checkpoint.ReplayRoundAdvance(result)) return;
-                var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var data = JsonSerializer.SerializeToElement(result);
-                MainThread.InvokeOnMainThreadAsync(() =>
-                {
-                    token.ThrowIfCancellationRequested();
+                    gameNumber = series.Completed + 1;
                     ResetActions();
-                    ShowResults(presentation.RoundResult(data, indicators, currentRound, settings.rules.counted_yakuman));
-                    status.Text = "局結果";
-                    PlaySound(data.GetProperty("reason").GetString() ?? "");
+                    HideResults();
+                    table.Clear();
+                    status.Text = checkpoint.IsReplaying ? "保存された対局を再現中" : $"第{gameNumber}/{series.Length}対局　準備中";
                     board.Invalidate();
-                    AddAction("次の局へ", () => next.TrySetResult());
-                }).GetAwaiter().GetResult();
-                next.Task.WaitAsync(token).GetAwaiter().GetResult();
-                checkpoint.RecordRoundAdvance(result);
-            }) { Drawn = () => { if (!checkpoint.IsReplaying && foreground.IsSet) MainThread.BeginInvokeOnMainThread(() => { if (!token.IsCancellationRequested) PlaySound("draw"); }); } };
-            Choice? Ask(object message)
-            {
-                foreground.Wait(token);
-                if (message is not Request current) return null;
-                if (checkpoint.ReplayChoice(current) is Choice previous) return previous;
-                var reply = new TaskCompletionSource<Choice>(TaskCreationOptions.RunContinuationsAsynchronously);
-                MainThread.InvokeOnMainThreadAsync(() => { token.ThrowIfCancellationRequested(); Prompt(current, reply); }).GetAwaiter().GetResult();
-                var choice = reply.Task.WaitAsync(token).GetAwaiter().GetResult();
-                checkpoint.RecordChoice(current, choice);
-                return choice;
+                    var (result, rounds) = await RunMatch(checkpoint, strategy, presentation, token);
+                    if (checkpoint.IsReplaying) throw new InvalidDataException("保存された対局の行動が終局後も残っています。");
+                    checkpoint.FinishMatch(result, rounds);
+                    series.Complete(result, rounds);
+                }
+                var last = checkpoint.Finished[^1];
+                var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                ResetActions();
+                ShowResults(presentation.FinalResult(last.Result, series, checkpoint.Rules.east_only));
+                status.Text = series.Finished ? $"全{series.Length}対局終了・牌譜保存済み" : $"第{series.Completed}/{series.Length}対局終了";
+                if (series.Finished)
+                {
+                    finalAcknowledgement = next;
+                    start.Text = "タイトルへ";
+                }
+                AddAction(series.Finished ? "タイトルへ" : "次の対局へ", () => next.TrySetResult());
+                if (!series.Finished) AddAutoAdvance(false);
+                await Task.Run(() => WaitForAdvance(next.Task, () => series.Finished ? 0 : runningProgress.FinalDelay, token));
+                if (series.Finished)
+                {
+                    checkpoint.Complete();
+                    returnToTitle = true;
+                    break;
+                }
+                checkpoint.BeginNext(MatchSeed.Next());
             }
-            var replays = Path.Combine(FileSystem.AppDataDirectory, "Replays");
-            var result = await Task.Run(() => game.Play(checkpoint.Seed, replays, Ask, viewer));
-            if (checkpoint.IsReplaying) throw new InvalidDataException("保存された対局の行動が終局後も残っています。");
-            checkpoint.Complete();
-            ResetActions();
-            ShowResults(presentation.FinalResult(result, rounds, settings.rules.east_only));
-            status.Text = "対局終了・牌譜保存済み";
-            board.Invalidate();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -353,21 +388,137 @@ internal sealed class GamePage : ContentPage
         {
             ResetActions();
             active = null;
+            activeCheckpoint = null;
+            finalAcknowledgement = null;
+            speed.IsVisible = false;
             start.Text = "タイトルへ";
             if (returnToTitle) ShowTitle();
         }
     }
 
-    void Render(State state, string? kind = null)
+    async Task<(MatchResult Result, RoundSummary[] Rounds)> RunMatch(MatchCheckpoint checkpoint, JsonElement strategy, ResultPresentation presentation, CancellationToken token)
+    {
+        string?[] modules = checkpoint.Modules;
+        bool observe = checkpoint.Progress.Observe;
+        string? Module(int seat) => modules[(seat + 3) % 4];
+        var players = Enumerable.Range(0, 4).Select(seat => new SeatConfig(seat,
+            seat == 0 && !observe ? null : Module(seat) ?? "embedded:BasicAI", [], PlayerName(seat))).ToArray();
+        var settings = new Settings("test", 5000, players)
+        {
+            rules = checkpoint.Rules, play_speed = runningProgress.Speed, series_length = runningProgress.Length,
+            round_result_seconds = runningProgress.RoundDelay, final_result_seconds = runningProgress.FinalDelay
+        };
+        var rounds = new List<RoundSummary>();
+        var game = new LiveGame(settings)
+        {
+            PlayerModuleFactory = config => Module(config.seat) is string script
+                ? new SessionModule(new PythonModule(script, settings.response_timeout_ms, checkpoint, token), null, foreground.Wait, token)
+                : new SessionModule(new EmbeddedModule(strategy), observe ? checkpoint : null, foreground.Wait, token),
+            RoundFinished = (_, round) => rounds.Add(round.Summary())
+        };
+        string currentRound = "";
+        var viewer = new TableViewer(0, (state, kind, hands) =>
+        {
+            foreground.Wait(token);
+            var info = JsonSerializer.SerializeToElement(state.round);
+            string wind = info.GetProperty("wind").GetString() switch { "east" => "東", "south" => "南", _ => "西" };
+            currentRound = $"{wind}{info.GetProperty("number")}局 {info.GetProperty("honba")}本場";
+            if (checkpoint.IsReplaying) return;
+            MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                Render(state, kind, hands);
+                PlaySound(kind);
+            }).GetAwaiter().GetResult();
+            WaitDuration(runningProgress.EventDelay(kind), token);
+        }, (result, indicators) =>
+        {
+            foreground.Wait(token);
+            if (checkpoint.ReplayRoundAdvance(result)) return;
+            var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var data = JsonSerializer.SerializeToElement(result);
+            MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                ResetActions();
+                ShowResults(presentation.RoundResult(data, indicators, currentRound, settings.rules.counted_yakuman));
+                status.Text = "局結果";
+                PlaySound(data.GetProperty("reason").GetString() ?? "");
+                AddAction("次の局へ", () => next.TrySetResult());
+                AddAutoAdvance(true);
+            }).GetAwaiter().GetResult();
+            WaitForAdvance(next.Task, () => runningProgress.RoundDelay, token);
+            checkpoint.RecordRoundAdvance(result);
+        }) { Drawn = () => { if (!checkpoint.IsReplaying && foreground.IsSet && runningProgress.Speed != "fast") MainThread.BeginInvokeOnMainThread(() => { if (!token.IsCancellationRequested) PlaySound("draw"); }); } };
+
+        Choice? Ask(object message)
+        {
+            foreground.Wait(token);
+            if (message is not Request current) return null;
+            if (checkpoint.ReplayChoice(current) is Choice previous) return previous;
+            var reply = new TaskCompletionSource<Choice>(TaskCreationOptions.RunContinuationsAsynchronously);
+            MainThread.InvokeOnMainThreadAsync(() => { token.ThrowIfCancellationRequested(); Prompt(current, reply); }).GetAwaiter().GetResult();
+            var choice = reply.Task.WaitAsync(token).GetAwaiter().GetResult();
+            checkpoint.RecordChoice(current, choice);
+            return choice;
+        }
+        var result = await Task.Run(() => game.Play(checkpoint.Seed, Path.Combine(FileSystem.AppDataDirectory, "Replays"), observe ? null : Ask, viewer));
+        return (result, rounds.ToArray());
+    }
+
+    void WaitDuration(int milliseconds, CancellationToken token)
+    {
+        while (milliseconds > 0)
+        {
+            foreground.Wait(token);
+            int slice = Math.Min(100, milliseconds);
+            if (token.WaitHandle.WaitOne(slice)) token.ThrowIfCancellationRequested();
+            if (foreground.IsSet) milliseconds -= slice;
+        }
+        foreground.Wait(token);
+    }
+
+    void WaitForAdvance(Task next, Func<int> seconds, CancellationToken token)
+    {
+        int delay = -1, remaining = 0;
+        while (!next.IsCompleted)
+        {
+            foreground.Wait(token);
+            int current = seconds();
+            if (current != delay) { delay = current; remaining = delay * 1000; }
+            if (delay > 0 && remaining <= 0) break;
+            int slice = delay == 0 ? 100 : Math.Min(remaining, 100);
+            if (next.Wait(slice, token)) break;
+            if (delay > 0 && foreground.IsSet) remaining -= slice;
+        }
+        foreground.Wait(token);
+    }
+
+    void AddAutoAdvance(bool round)
+    {
+        var button = new Button { Text = "自動送り " + ProgressOptions.DelayLabel(round ? runningProgress.RoundDelay : runningProgress.FinalDelay),
+            BackgroundColor = Color.FromArgb("#345A58"), TextColor = Colors.White, FontSize = 15 };
+        button.Clicked += async (_, _) =>
+        {
+            var changed = round ? runningProgress with { RoundDelay = ProgressOptions.NextDelay(runningProgress.RoundDelay) }
+                : runningProgress with { FinalDelay = ProgressOptions.NextDelay(runningProgress.FinalDelay) };
+            if (await ChangeProgress(changed)) button.Text = "自動送り " + ProgressOptions.DelayLabel(round ? changed.RoundDelay : changed.FinalDelay);
+        };
+        secondaryActions.Add(button);
+        actionBar.IsVisible = true;
+    }
+
+    void Render(State state, string? kind = null, string[][]? hands = null)
     {
         ResetActions();
         HideResults();
         table.State = state;
+        table.RevealedHands = hands;
         table.Result = null;
         table.LastEvent = kind;
         string? announcement = ActionName(kind);
         table.Announcement = announcement == null ? null : $"{PlayerName(state.turn_seat)} {announcement}";
-        status.Text = $"{PlayerName(state.turn_seat)}の手番";
+        status.Text = (runningProgress.Length > 1 ? $"第{gameNumber}/{runningProgress.Length}対局　" : "") + $"{PlayerName(state.turn_seat)}の手番";
         if (table.Announcement != null) status.Text = table.Announcement;
         board.Invalidate();
     }
@@ -529,10 +680,10 @@ internal sealed class GamePage : ContentPage
         };
     }
 
-    string PlayerName(int seat) => seat == 0 ? "あなた" : matchNames[seat - 1];
+    string PlayerName(int seat) => seat == 0 && !runningProgress.Observe ? "あなた" : matchNames[(seat + 3) % 4];
 
     void PlaySound(string kind)
     {
-        if (!muted && foreground.IsSet) TableAudio.Play(kind);
+        if (!muted && foreground.IsSet && runningProgress.Speed != "fast") TableAudio.Play(kind);
     }
 }

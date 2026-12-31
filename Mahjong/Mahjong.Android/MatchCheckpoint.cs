@@ -9,11 +9,14 @@ internal sealed class MatchCheckpoint
 {
     const int CurrentVersion = 1;
     readonly string path;
-    readonly SavedMatch saved;
+    SavedMatch saved;
+    readonly object gate = new();
     int cursor;
 
     sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint);
-    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null);
+    internal sealed record FinishedMatch(MatchResult Result, RoundSummary[] Rounds);
+    sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null,
+        ProgressOptions? Progress = null, List<FinishedMatch>? Finished = null, bool AwaitingAdvance = false);
 
     MatchCheckpoint(string path, SavedMatch saved)
     {
@@ -22,15 +25,19 @@ internal sealed class MatchCheckpoint
     }
 
     public int Seed => saved.Seed;
-    public string?[] Modules => saved.Modules ?? new string?[3];
+    public string?[] Modules => saved.Modules ?? new string?[Progress.Observe ? 4 : 3];
     public RuleOptions Rules => saved.Rules ?? RuleOptions.Default;
-    public string[] Names => saved.Names ?? Enumerable.Range(1, 3).Select(i => $"AI {i}").ToArray();
+    public string[] Names => saved.Names ?? Enumerable.Range(1, Progress.Observe ? 4 : 3).Select(i => $"AI {i}").ToArray();
+    public ProgressOptions Progress => saved.Progress ?? new();
+    public IReadOnlyList<FinishedMatch> Finished => saved.Finished ?? [];
+    public bool AwaitingAdvance => saved.AwaitingAdvance;
     public bool IsReplaying => cursor < saved.Steps.Count;
 
-    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null, string[]? names = null)
+    public static MatchCheckpoint Create(string path, int seed, string?[]? modules = null, RuleOptions? rules = null, string[]? names = null, ProgressOptions? progress = null)
     {
         rules?.Validate();
-        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules, names));
+        progress?.Validate();
+        var checkpoint = new MatchCheckpoint(path, new SavedMatch(CurrentVersion, Match.Ruleset, seed, [], modules, rules, names, progress));
         checkpoint.Save();
         return checkpoint;
     }
@@ -39,8 +46,14 @@ internal sealed class MatchCheckpoint
     {
         var saved = JsonSerializer.Deserialize<SavedMatch>(File.ReadAllText(path))
             ?? throw new InvalidDataException("保存された対局がありません。");
-        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null || saved.Modules is { Length: not 3 } ||
-            saved.Names is { Length: not 3 } || saved.Names?.Any(string.IsNullOrWhiteSpace) == true)
+        var progress = saved.Progress ?? new();
+        progress.Validate();
+        int count = progress.Observe ? 4 : 3;
+        int completed = saved.Finished?.Count ?? 0;
+        if (saved.Version != CurrentVersion || saved.Ruleset != Match.Ruleset || saved.Steps == null ||
+            (saved.Modules != null && saved.Modules.Length != count) || (saved.Names != null && saved.Names.Length != count) ||
+            saved.Names?.Any(string.IsNullOrWhiteSpace) == true || completed > progress.Length ||
+            (saved.AwaitingAdvance && (completed == 0 || saved.Steps.Count != 0)) || (!saved.AwaitingAdvance && completed >= progress.Length))
             throw new InvalidDataException("保存された対局の形式が現在のバージョンと一致しません。");
         saved.Rules?.Validate();
         return new MatchCheckpoint(path, saved);
@@ -75,11 +88,53 @@ internal sealed class MatchCheckpoint
 
     void Append(Step step)
     {
-        if (IsReplaying) throw new InvalidOperationException("再現中の対局に新しい行動は追加できません。");
-        saved.Steps.Add(step);
+        lock (gate)
+        {
+            if (IsReplaying || saved.AwaitingAdvance) throw new InvalidOperationException("現在の状態では新しい行動を追加できません。");
+            saved.Steps.Add(step);
+            try { Save(); }
+            catch { saved.Steps.RemoveAt(saved.Steps.Count - 1); throw; }
+            cursor++;
+        }
+    }
+
+    public void UpdateProgress(ProgressOptions progress)
+    {
+        progress.Validate();
+        lock (gate)
+        {
+            if (progress.Observe != Progress.Observe || progress.Length != Progress.Length) throw new InvalidOperationException("対局中の形式と対局数は固定です。");
+            Replace(saved with { Progress = progress });
+        }
+    }
+
+    public void FinishMatch(MatchResult result, RoundSummary[] rounds)
+    {
+        lock (gate)
+        {
+            if (IsReplaying || AwaitingAdvance || Finished.Count >= Progress.Length || result.status != "completed")
+                throw new InvalidOperationException("対局の完了状態が不正です。");
+            Replace(saved with { Steps = [], Finished = [.. Finished, new FinishedMatch(result, rounds)], AwaitingAdvance = true });
+            cursor = 0;
+        }
+    }
+
+    public void BeginNext(int seed)
+    {
+        lock (gate)
+        {
+            if (!AwaitingAdvance || Finished.Count >= Progress.Length) throw new InvalidOperationException("次の対局は開始できません。");
+            Replace(saved with { Seed = seed, Steps = [], AwaitingAdvance = false });
+            cursor = 0;
+        }
+    }
+
+    void Replace(SavedMatch next)
+    {
+        var previous = saved;
+        saved = next;
         try { Save(); }
-        catch { saved.Steps.RemoveAt(saved.Steps.Count - 1); throw; }
-        cursor++;
+        catch { saved = previous; throw; }
     }
 
     static string Fingerprint(object value)
@@ -100,5 +155,5 @@ internal sealed class MatchCheckpoint
         File.Move(temporary, path, overwrite: true);
     }
 
-    public void Complete() => File.Delete(path);
+    public void Complete() { lock (gate) File.Delete(path); }
 }

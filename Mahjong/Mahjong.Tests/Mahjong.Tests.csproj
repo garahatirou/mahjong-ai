@@ -10,6 +10,9 @@
     <ProjectReference Include="../Mahjong.BasicAI/Mahjong.BasicAI.csproj" />
     <Compile Include="../Mahjong.Android/EmbeddedModule.cs" Link="EmbeddedModule.cs" />
     <Compile Include="../Mahjong.Android/MatchCheckpoint.cs" Link="MatchCheckpoint.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Android/ProgressOptions.cs" Link="ProgressOptions.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Android/SessionModule.cs" Link="SessionModule.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Gui/Series.cs" Link="Series.cs" Condition="'$(MahjongNet48)' != 'true'" />
     <ProjectReference Include="../Mahjong.Core/Mahjong.Core.csproj"/>
     <ProjectReference Include="../Mahjong.Protocol/Mahjong.Protocol.csproj"/>
     <ProjectReference Include="../Mahjong.Host/Mahjong.Host.csproj"/>

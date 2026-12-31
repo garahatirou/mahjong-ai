@@ -41,6 +41,78 @@ static class EmbeddedTests
     }
 
 #if !NETFRAMEWORK
+    public static void CheckSeries(string? fixturePath = null)
+    {
+        using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
+        var strategy = config.RootElement.GetProperty("strategy").Clone();
+        var progress = new ProgressOptions(Observe: true, Speed: "fast", RoundDelay: 1, FinalDelay: 1, Length: 2);
+        var rules = RuleOptions.Default with { east_only = true };
+        string folder = Path.Combine(Path.GetTempPath(), $"MahjongSeries-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "current-match.json");
+            string[] names = ["観戦AI1", "観戦AI2", "観戦AI3", "観戦AI4"];
+            var checkpoint = MatchCheckpoint.Create(path, 123, new string?[4], rules, names, progress);
+            var settings = new Settings("test", 5000, Enumerable.Range(0, 4).Select(i => new SeatConfig(i, "embedded:BasicAI", [], names[(i + 3) % 4])).ToArray())
+            { rules = rules, play_speed = progress.Speed, series_length = progress.Length, round_result_seconds = progress.RoundDelay, final_result_seconds = progress.FinalDelay };
+            Scenario.Check(settings.players.All(p => p.module != null) && settings.players[0].name == names[3], "four AI seat mapping");
+            var baselineGame = new LiveGame(settings) { PlayerModuleFactory = _ => new EmbeddedModule(strategy) };
+            var baseline = baselineGame.Play(123, folder, null);
+            string[] baselineDecisions = File.ReadLines(baselineGame.ReplayPath!).Where(line => line.Contains("\"type\":\"decision\"")).ToArray();
+
+            (MatchResult? Match, RoundSummary[] Rounds, LiveGame Game) Run(MatchCheckpoint saved, bool interrupt)
+            {
+                using var cancel = new CancellationTokenSource();
+                var token = cancel.Token;
+                var rounds = new List<RoundSummary>();
+                var game = new LiveGame(settings) { PlayerModuleFactory = _ => new SessionModule(new EmbeddedModule(strategy), saved, t => t.ThrowIfCancellationRequested(), token),
+                    RoundFinished = (_, round) => rounds.Add(round.Summary()) };
+                int snapshots = 0;
+                var viewer = new TableViewer(0, (state, _, hands) =>
+                {
+                    Scenario.Check(hands is { Length: 4 } && state.players.Length == 4, "observer receives all four hands");
+                    if (interrupt && ++snapshots == 12) { cancel.Cancel(); token.ThrowIfCancellationRequested(); }
+                }, (result, _) => { if (!saved.ReplayRoundAdvance(result)) saved.RecordRoundAdvance(result); });
+                try { return (game.Play(saved.Seed, folder, null, viewer), rounds.ToArray(), game); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return (null, rounds.ToArray(), game); }
+            }
+
+            Scenario.Check(Run(checkpoint, true).Match == null, "observer interrupted");
+            checkpoint = MatchCheckpoint.Load(path);
+            Scenario.Check(checkpoint.IsReplaying && checkpoint.Names.SequenceEqual(names) && checkpoint.Progress == progress, "observer snapshot persisted");
+            var first = Run(checkpoint, false);
+            Scenario.Check(first.Match != null && first.Match.results.SequenceEqual(baseline.results), "observer restart final scores");
+            Scenario.Check(File.ReadLines(first.Game.ReplayPath!).Where(line => line.Contains("\"type\":\"decision\"")).SequenceEqual(baselineDecisions), "observer restart decisions");
+            checkpoint.FinishMatch(first.Match!, first.Rounds);
+            checkpoint = MatchCheckpoint.Load(path);
+            Scenario.Check(checkpoint.Finished.Count == 1 && checkpoint.AwaitingAdvance && !checkpoint.IsReplaying, "first result waiting after restart");
+            if (fixturePath != null) File.Copy(path, fixturePath, overwrite: true);
+            var series = new Mahjong.Gui.Series(progress.Length);
+            foreach (var completed in checkpoint.Finished) series.Complete(completed.Result, completed.Rounds);
+            checkpoint.UpdateProgress(progress with { Speed = "medium" });
+            checkpoint.BeginNext(124);
+            checkpoint = MatchCheckpoint.Load(path);
+            Scenario.Check(checkpoint.Seed == 124 && checkpoint.Progress.Speed == "medium" && checkpoint.Finished.Count == 1 && !checkpoint.AwaitingAdvance, "next match transition");
+            var second = Run(checkpoint, false);
+            checkpoint.FinishMatch(second.Match!, second.Rounds);
+            series.Complete(second.Match!, second.Rounds);
+            checkpoint = MatchCheckpoint.Load(path);
+            Scenario.Check(series.Finished && checkpoint.Finished.Count == 2 && checkpoint.AwaitingAdvance && series.Seats.All(s => s.Placements.Sum() == 2), "two-match series totals and final stop");
+            Scenario.Check(series.Seats.Sum(s => s.Wins) == checkpoint.Finished.SelectMany(m => m.Rounds).Sum(r => r.Wins.Length), "aggregate wins");
+            Scenario.Check(series.Seats.Sum(s => s.Points) == 0, "aggregate points");
+            foreach (var match in checkpoint.Finished) Scenario.Check(match.Result.results.Sum(r => r.score) == 100000, "all points conserved");
+            ReplayTests.CheckMatch(first.Game.ReplayPath!, false);
+            ReplayTests.CheckMatch(second.Game.ReplayPath!, false);
+            Scenario.Check(progress.EventDelay("discard") == 0 && (progress with { Speed = "standard" }).EventDelay("discard") == 1000 &&
+                (progress with { Speed = "medium" }).EventDelay("pon") == 750 && ProgressOptions.NextDelay(10) == 0, "Windows speed and result delay options");
+            checkpoint.Complete();
+            Scenario.Check(!File.Exists(path), "confirmed series final result removed checkpoint");
+            Console.WriteLine("Android series: four AI observation, saved decisions, interrupted/resumed match, two-match totals, result persistence, speed options and replay passed");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     public static void CheckAiManagement()
     {
         using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
