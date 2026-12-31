@@ -51,7 +51,7 @@ internal sealed class GamePage : ContentPage
     readonly TableAudio audio = new();
     AudioOptions audioOptions = new(Preferences.Default.Get("sound", true),
         Math.Clamp(Preferences.Default.Get("sound-volume", 60), 0, 100), Preferences.Default.Get("sound-voice", true));
-    bool soundSettingsOpen, windowForeground = true;
+    bool soundSettingsOpen, exportingResults, windowForeground = true;
 
     public GamePage()
     {
@@ -64,6 +64,7 @@ internal sealed class GamePage : ContentPage
         };
         start.Clicked += async (_, _) =>
         {
+            if (exportingResults) return;
             if (finalAcknowledgement is { } final) { final.TrySetResult(); return; }
             if (active != null)
             {
@@ -303,7 +304,7 @@ internal sealed class GamePage : ContentPage
     public void Resume()
     {
         windowForeground = true;
-        if (!soundSettingsOpen) foreground.Set();
+        if (!soundSettingsOpen && !exportingResults) foreground.Set();
     }
 
     public void CloseWindow()
@@ -359,22 +360,25 @@ internal sealed class GamePage : ContentPage
                     table.Clear();
                     status.Text = checkpoint.IsReplaying ? "保存された対局を再現中" : $"第{gameNumber}/{series.Length}対局　準備中";
                     board.Invalidate();
-                    var (result, rounds) = await RunMatch(checkpoint, strategy, presentation, token);
+                    var (result, rounds, replayName) = await RunMatch(checkpoint, strategy, presentation, token);
                     if (checkpoint.IsReplaying) throw new InvalidDataException("保存された対局の行動が終局後も残っています。");
-                    checkpoint.FinishMatch(result, rounds);
+                    checkpoint.FinishMatch(result, rounds, replayName);
                     series.Complete(result, rounds);
                 }
                 var last = checkpoint.Finished[^1];
+                string? externalExportError = await AutoExportReplay(last.ReplayName);
                 var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 ResetActions();
                 ShowResults(presentation.FinalResult(last.Result, series, checkpoint.Rules.east_only));
                 status.Text = series.Finished ? $"全{series.Length}対局終了・牌譜保存済み" : $"第{series.Completed}/{series.Length}対局終了";
+                if (externalExportError != null) status.Text = "外部出力失敗　" + status.Text + "　" + externalExportError;
                 if (series.Finished)
                 {
                     finalAcknowledgement = next;
                     start.Text = "タイトルへ";
                 }
                 AddAction(series.Finished ? "タイトルへ" : "次の対局へ", () => next.TrySetResult());
+                AddAction("成績CSV", async () => await ExportSeriesCsv(series, last.Result, checkpoint.Seed, last.ReplayName));
                 if (!series.Finished) AddAutoAdvance(false);
                 await Task.Run(() => WaitForAdvance(next.Task, () => series.Finished ? 0 : runningProgress.FinalDelay, token));
                 if (series.Finished)
@@ -411,7 +415,7 @@ internal sealed class GamePage : ContentPage
         }
     }
 
-    async Task<(MatchResult Result, RoundSummary[] Rounds)> RunMatch(MatchCheckpoint checkpoint, JsonElement strategy, ResultPresentation presentation, CancellationToken token)
+    async Task<(MatchResult Result, RoundSummary[] Rounds, string? ReplayName)> RunMatch(MatchCheckpoint checkpoint, JsonElement strategy, ResultPresentation presentation, CancellationToken token)
     {
         string?[] modules = checkpoint.Modules;
         bool observe = checkpoint.Progress.Observe;
@@ -489,7 +493,7 @@ internal sealed class GamePage : ContentPage
             return choice;
         }
         var result = await Task.Run(() => game.Play(checkpoint.Seed, Path.Combine(FileSystem.AppDataDirectory, "Replays"), observe ? null : Ask, viewer));
-        return (result, rounds.ToArray());
+        return (result, rounds.ToArray(), Path.GetFileName(game.ReplayPath));
     }
 
     void WaitDuration(int milliseconds, CancellationToken token)
@@ -723,17 +727,51 @@ internal sealed class GamePage : ContentPage
 
     async Task OpenSoundSettings()
     {
-        if (soundSettingsOpen) return;
+        if (soundSettingsOpen || exportingResults) return;
         soundSettingsOpen = true;
         foreground.Reset();
         audio.Stop();
         void Closed()
         {
             soundSettingsOpen = false;
-            if (windowForeground) foreground.Set();
+            if (windowForeground && !exportingResults) foreground.Set();
         }
         try { await Navigation.PushModalAsync(new SoundSettingsPage(audioOptions, audio, SaveAudio, Closed)); }
         catch { Closed(); throw; }
+    }
+
+    static async Task<string?> AutoExportReplay(string? filename)
+    {
+        if (filename == null || Path.GetFileName(filename) != filename || MainActivity.ExportFolder == null || Platform.CurrentActivity is not MainActivity activity) return null;
+        try
+        {
+            await activity.CopyToConfiguredFolderAsync(Path.Combine(FileSystem.AppDataDirectory, "Replays", filename), "application/x-ndjson");
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    async Task ExportSeriesCsv(Series series, MatchResult result, int seed, string? replayName)
+    {
+        if (exportingResults || Platform.CurrentActivity is not MainActivity activity) return;
+        exportingResults = true;
+        foreground.Reset();
+        audio.Stop();
+        string path = Path.Combine(FileSystem.CacheDirectory, $"成績-{DateTime.Now:yyyyMMdd-HHmmss-fffffff}.csv");
+        try
+        {
+            string mode = runningProgress.FaultMode == "match" ? "本番" : "テスト";
+            File.WriteAllLines(path, SeriesCsv.Lines(mode, series, result, PlayerName, seed, replayName ?? ""), new System.Text.UTF8Encoding(true));
+            if (await activity.ExportFileAsync(path, "text/csv"))
+                await DisplayAlertAsync("成績CSV", "成績CSVを出力しました。", "閉じる");
+        }
+        catch (Exception ex) { await DisplayAlertAsync("成績CSV", ex.Message, "閉じる"); }
+        finally
+        {
+            File.Delete(path);
+            exportingResults = false;
+            if (windowForeground && !soundSettingsOpen) foreground.Set();
+        }
     }
 
     void PlaySound(SoundEffect? effect, bool announce = true)

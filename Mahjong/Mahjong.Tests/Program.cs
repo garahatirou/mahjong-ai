@@ -36,6 +36,11 @@ if (args.FirstOrDefault() == "--android-replay")
     ReplayTests.Run();
     return;
 }
+if (args.FirstOrDefault() == "--android-archive")
+{
+    ArchiveTests.Run(args.ElementAtOrDefault(1)).GetAwaiter().GetResult();
+    return;
+}
 if (args.FirstOrDefault() == "--android-display")
 {
     DisplayTests.Run(args.ElementAtOrDefault(1));

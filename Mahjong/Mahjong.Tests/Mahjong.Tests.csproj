@@ -17,6 +17,9 @@
     <Compile Include="../Mahjong.Android/ProgressOptions.cs" Link="ProgressOptions.cs" Condition="'$(MahjongNet48)' != 'true'" />
     <Compile Include="../Mahjong.Android/SessionModule.cs" Link="SessionModule.cs" Condition="'$(MahjongNet48)' != 'true'" />
     <Compile Include="../Mahjong.Gui/Series.cs" Link="Series.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Gui/SeriesCsv.cs" Link="SeriesCsv.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Android/ReplayArchive.cs" Link="ReplayArchive.cs" Condition="'$(MahjongNet48)' != 'true'" />
+    <Compile Include="../Mahjong.Android/HistoryCsv.cs" Link="HistoryCsv.cs" Condition="'$(MahjongNet48)' != 'true'" />
     <ProjectReference Include="../Mahjong.Core/Mahjong.Core.csproj"/>
     <ProjectReference Include="../Mahjong.Protocol/Mahjong.Protocol.csproj"/>
     <ProjectReference Include="../Mahjong.Host/Mahjong.Host.csproj"/>

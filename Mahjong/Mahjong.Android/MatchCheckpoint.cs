@@ -14,7 +14,7 @@ internal sealed class MatchCheckpoint
     int cursor;
 
     sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint, int? Seat = null, int? Call = null, string? Code = null, string? Message = null);
-    internal sealed record FinishedMatch(MatchResult Result, RoundSummary[] Rounds);
+    internal sealed record FinishedMatch(MatchResult Result, RoundSummary[] Rounds, string? ReplayName = null);
     sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null,
         ProgressOptions? Progress = null, List<FinishedMatch>? Finished = null, bool AwaitingAdvance = false, string? HumanName = null);
 
@@ -123,13 +123,13 @@ internal sealed class MatchCheckpoint
         }
     }
 
-    public void FinishMatch(MatchResult result, RoundSummary[] rounds)
+    public void FinishMatch(MatchResult result, RoundSummary[] rounds, string? replayName = null)
     {
         lock (gate)
         {
             if (IsReplaying || AwaitingAdvance || Finished.Count >= Progress.Length || result.status != "completed")
                 throw new InvalidOperationException("対局の完了状態が不正です。");
-            Replace(saved with { Steps = [], Finished = [.. Finished, new FinishedMatch(result, rounds)], AwaitingAdvance = true });
+            Replace(saved with { Steps = [], Finished = [.. Finished, new FinishedMatch(result, rounds, replayName)], AwaitingAdvance = true });
             cursor = 0;
         }
     }

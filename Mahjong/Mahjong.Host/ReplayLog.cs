@@ -4,12 +4,14 @@ using System.Text.Json;
 public sealed class ReplayLog
 {
     readonly List<JsonElement> rows = [];
+    readonly List<RoundSummary> rounds = [];
     int index;
     public int Seed { get; private set; }
     public string Ruleset { get; private set; } = "";
     public CountedYakuman CountedMode { get; private set; }
     public bool Current => Ruleset is Match.Ruleset or Match.Version5 or Match.Version4 or Match.Version3 or Match.Version2 or Match.PreviousRuleset or Match.FixedRuleset;
     public IReadOnlyList<JsonElement> Rows => rows;
+    public IReadOnlyList<RoundSummary> Rounds => rounds;
 
     public static ReplayLog Load(string path)
     {
@@ -150,7 +152,7 @@ public sealed class ReplayLog
         {
             ReadFaults();
             var table = new TableIO(ReadChoice, Compare, match.Broken);
-            var result = match.Play(table);
+            var result = match.Play(table, round => rounds.Add(round.Summary()));
             Expect(Ruleset is Match.Ruleset or Match.Version5 or Match.Version4 or Match.Version3 ? result : result with { bust = null });
         }
         catch (Interrupted)

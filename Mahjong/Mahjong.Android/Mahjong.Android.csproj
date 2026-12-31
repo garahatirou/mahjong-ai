@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>四人麻雀</ApplicationTitle>
     <ApplicationId>jp.mahjong.ai</ApplicationId>
-    <ApplicationDisplayVersion>1.9.1</ApplicationDisplayVersion>
-    <ApplicationVersion>14</ApplicationVersion>
+    <ApplicationDisplayVersion>1.10.0</ApplicationDisplayVersion>
+    <ApplicationVersion>15</ApplicationVersion>
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
     <PublishTrimmed>false</PublishTrimmed>
     <RunAOTCompilation>false</RunAOTCompilation>
@@ -28,6 +28,7 @@
     <Compile Include="../Mahjong.BasicAI/Program.cs" Link="BasicStrategy.cs" />
     <Compile Include="../Mahjong.StrongAI/*.cs" Exclude="../Mahjong.StrongAI/Program.cs" LinkBase="StrongAI" />
     <Compile Include="../Mahjong.Gui/Series.cs" Link="Series.cs" />
+    <Compile Include="../Mahjong.Gui/SeriesCsv.cs" Link="SeriesCsv.cs" />
     <Compile Include="../Mahjong.Gui/TableSoundEvents.cs" Link="TableSoundEvents.cs" />
     <MauiAsset Include="../mahjong-tiles/tiles/*m.png;../mahjong-tiles/tiles/*z.png;../mahjong-tiles/tiles/1s.png;../mahjong-tiles/tiles/back.png" LogicalName="tiles/%(Filename)%(Extension)" />
     <MauiAsset Include="Resources/Tiles/*.png" LogicalName="tiles/%(Filename)%(Extension)" />
