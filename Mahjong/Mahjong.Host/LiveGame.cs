@@ -14,6 +14,7 @@ public sealed class LiveGame(Settings settings)
     public string? ReplayPath { get; private set; }
     public Action<string>? Started { get; set; }
     public Action<string>? Faulted { get; init; }
+    public Action<int, string>? PlayerFaulted { get; init; }
     public Action<Match, Round>? RoundFinished { get; init; }
     public Func<SeatConfig, IPlayerModule>? PlayerModuleFactory { get; init; }
 
@@ -45,6 +46,7 @@ public sealed class LiveGame(Settings settings)
             bots[s].Dispose();
             if (settings.mode == "test") throw new IOException(reason);
             Faulted?.Invoke(reason);
+            PlayerFaulted?.Invoke(s, reason);
         }
         Choice? Send(int s, object data)
         {

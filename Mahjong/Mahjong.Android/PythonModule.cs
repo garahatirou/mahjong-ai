@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Mahjong.AndroidApp;
 
 // A distinct CPython subinterpreter per seat keeps imported modules and globals separate.
-internal sealed class PythonModule(string path, int timeout, MatchCheckpoint? checkpoint, CancellationToken token) : IPlayerModule
+internal sealed class PythonModule(string path, int timeout, CancellationToken token) : IPlayerModule
 {
     int seat;
     bool started;
@@ -23,16 +23,16 @@ internal sealed class PythonModule(string path, int timeout, MatchCheckpoint? ch
     {
         token.ThrowIfCancellationRequested();
         cancellation.ThrowIfCancellationRequested();
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
         string? response = PythonRuntime.Call("receive", seat, JsonSerializer.Serialize(message));
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds > timeout)
+            throw new ModuleFailure("timeout", "Python AI timed out");
         token.ThrowIfCancellationRequested();
         cancellation.ThrowIfCancellationRequested();
         if (message is not Request request) return null;
-        // Replay the messages to restore module state, but preserve the decision actually made before interruption.
-        if (checkpoint?.ReplayChoice(request) is Choice recorded) return recorded;
         Choice choice;
         try { choice = Module.ParseResponse(response ?? "null", request); }
         catch (JsonException ex) { throw new ModuleFailure("invalid_json", ex.Message); }
-        checkpoint?.RecordChoice(request, choice);
         return choice;
     }
 
@@ -107,7 +107,7 @@ internal static class PythonRuntime
                     string json = Marshal.PtrToStringUTF8(PyUnicode_AsUTF8(result))!;
                     using var doc = JsonDocument.Parse(json);
                     if (doc.RootElement.TryGetProperty("error", out var error))
-                        throw new ModuleFailure("python", error.GetString() ?? "Python error");
+                        throw new ModuleFailure(doc.RootElement.TryGetProperty("code", out var code) ? code.GetString() ?? "python" : "python", error.GetString() ?? "Python error");
                     return doc.RootElement.GetProperty("value").GetString();
                 }
                 finally { Py_DecRef(result); }

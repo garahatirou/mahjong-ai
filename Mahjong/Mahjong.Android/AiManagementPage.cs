@@ -166,7 +166,7 @@ internal sealed class AiManagementPage : ContentPage
                     if (draft[i].Module is string path)
                     {
                         await PythonRuntime.PrepareAsync(token);
-                        factory = () => new PythonModule(path, Timeout, null, token);
+                        factory = () => new PythonModule(path, Timeout, token);
                     }
                     else
                     {

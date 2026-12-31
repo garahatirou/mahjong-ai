@@ -66,4 +66,4 @@ def dispatch(operation, *args):
         value = {"start": start, "receive": receive, "close": close}[operation](*args)
         return json.dumps({"value": value})
     except BaseException as ex:
-        return json.dumps({"error": str(ex)})
+        return json.dumps({"error": str(ex), "code": "timeout" if "TimeoutError: Python AI timed out" in str(ex) else "python"})

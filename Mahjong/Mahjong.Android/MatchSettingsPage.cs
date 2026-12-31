@@ -86,6 +86,7 @@ internal sealed class MatchSettingsPage : ContentPage
         {
             case 7:
                 Choose("プレイヤー構成", progress.Observe ? 1 : 0, i => progress = progress with { Observe = i == 1 }, "人間1人・AI3人", "AI4人（観戦）");
+                Choose("AI障害時", progress.FaultMode == "match" ? 0 : 1, i => progress = progress with { FaultMode = i == 0 ? "match" : "test" }, "本番（罰点・代行）", "テスト（中断）");
                 Choose("打牌速度", progress.Speed switch { "standard" => 0, "medium" => 1, _ => 2 }, i => progress = progress with { Speed = new[] { "standard", "medium", "fast" }[i] }, "標準", "中速", "高速");
                 int[] delays = Settings.ResultDelays.ToArray();
                 string[] labels = delays.Select(ProgressOptions.DelayLabel).ToArray();

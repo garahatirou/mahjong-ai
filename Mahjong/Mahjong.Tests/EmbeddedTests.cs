@@ -113,6 +113,87 @@ static class EmbeddedTests
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    public static void CheckFaults()
+    {
+        using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
+        var strategy = config.RootElement.GetProperty("strategy").Clone();
+        string folder = Path.Combine(Path.GetTempPath(), $"MahjongFaults-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string path = Path.Combine(folder, "current-match.json");
+            var progress = new ProgressOptions(Observe: true, Speed: "fast", FaultMode: "match");
+            var rules = RuleOptions.Default with { east_only = true };
+            var settings = new Settings("match", 5000, Enumerable.Range(0, 4)
+                .Select(i => new SeatConfig(i, "embedded:BasicAI", [])).ToArray()) { rules = rules };
+            (MatchResult? Result, string Replay) Run(MatchCheckpoint saved, bool faults, bool interrupt)
+            {
+                using var cancel = new CancellationTokenSource();
+                var game = new LiveGame(settings)
+                {
+                    PlayerModuleFactory = p => new SessionModule(
+                        new FaultProbe(new EmbeddedModule(strategy), faults ? p.seat : 0),
+                        saved, t => t.ThrowIfCancellationRequested(), cancel.Token, continueOnFault: true)
+                };
+                int snapshots = 0;
+                var viewer = new TableViewer(0, (_, _, _) =>
+                {
+                    if (interrupt && ++snapshots == 40) { cancel.Cancel(); cancel.Token.ThrowIfCancellationRequested(); }
+                }, (result, _) => { if (!saved.ReplayRoundAdvance(result)) saved.RecordRoundAdvance(result); });
+                try { return (game.Play(saved.Seed, folder, null, viewer), game.ReplayPath!); }
+                catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return (null, game.ReplayPath!); }
+            }
+            const int seed = 123;
+            var baseline = Run(MatchCheckpoint.Create(path, seed, rules: rules, progress: progress), true, false);
+            Scenario.Check(baseline.Result?.status == "completed", "fault match completed");
+            Scenario.Check(Run(MatchCheckpoint.Create(path, seed, rules: rules, progress: progress), true, true).Result == null, "fault match interrupted");
+            var saved = MatchCheckpoint.Load(path);
+            var resumed = Run(saved, false, false);
+            Scenario.Check(resumed.Result != null && resumed.Result.results.SequenceEqual(baseline.Result!.results), "fault replay result parity");
+            string[] Events(string replay) => File.ReadLines(replay).Where(line =>
+                line.Contains("\"type\":\"fault\"") || line.Contains("\"event_type\":\"penalty\"") || line.Contains("\"type\":\"decision\"")).ToArray();
+            var events = Events(resumed.Replay);
+            Scenario.Check(events.SequenceEqual(Events(baseline.Replay)), "fault replay decisions and penalties match");
+            for (int seat = 1; seat < 4; seat++)
+            {
+                int s = seat;
+                var rows = events.Select(line => JsonSerializer.Deserialize<JsonElement>(line)).ToArray();
+                Scenario.Check(rows.Count(row => row.GetProperty("type").GetString() == "fault" && row.GetProperty("seat").GetInt32() == s) == 1, "one fault per seat");
+            }
+            Scenario.Check(events.Count(line => line.Contains("\"event_type\":\"penalty\"")) == 3, "one penalty per failed seat");
+            Scenario.Check(events.Any(line => line.Contains("\"substitute\":true")), "substitute used");
+            Scenario.Check(resumed.Result!.results.Sum(r => r.score) == 100000, "penalty points conserved");
+            ReplayTests.CheckMatch(resumed.Replay, false);
+
+            var testGame = new LiveGame(settings with { mode = "test" })
+            { PlayerModuleFactory = p => new SessionModule(new FaultProbe(new EmbeddedModule(strategy), p.seat), null, _ => { }, default) };
+            bool aborted = false;
+            try { testGame.Play(seed, folder, null); }
+            catch (IOException) { aborted = true; }
+            Scenario.Check(aborted, "test mode stops on startup failure");
+            Console.WriteLine("Android faults: startup, notification, request, penalty, substitute, restart, replay and test abort passed");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    sealed class FaultProbe(IPlayerModule inner, int behavior) : IPlayerModule
+    {
+        public void Start(SeatConfig config, bool captureErrors = false)
+        {
+            if (behavior == 1) throw new ModuleFailure("startup", "test startup");
+            inner.Start(config, captureErrors);
+        }
+
+        public Choice? Exchange(object message, CancellationToken cancellation = default)
+        {
+            if (behavior == 2 && message is not Request) throw new ModuleFailure("python", "test notification");
+            if (behavior == 3 && message is Request) throw new ModuleFailure("timeout", "test request");
+            return inner.Exchange(message, cancellation);
+        }
+
+        public void Finish(object end) => inner.Finish(end);
+        public void Dispose() => inner.Dispose();
+    }
     public static void CheckAiManagement()
     {
         using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));

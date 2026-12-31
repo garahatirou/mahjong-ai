@@ -13,7 +13,7 @@ internal sealed class MatchCheckpoint
     readonly object gate = new();
     int cursor;
 
-    sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint);
+    sealed record Step(string Kind, int RequestId, int ActionId, string Fingerprint, int? Seat = null, int? Call = null, string? Code = null, string? Message = null);
     internal sealed record FinishedMatch(MatchResult Result, RoundSummary[] Rounds);
     sealed record SavedMatch(int Version, string Ruleset, int Seed, List<Step> Steps, string?[]? Modules = null, RuleOptions? Rules = null, string[]? Names = null,
         ProgressOptions? Progress = null, List<FinishedMatch>? Finished = null, bool AwaitingAdvance = false);
@@ -71,6 +71,20 @@ internal sealed class MatchCheckpoint
         return choice;
     }
 
+    public ModuleFailure? ReplayFault(int seat, int call, object message)
+    {
+        if (!IsReplaying) return null;
+        var step = saved.Steps[cursor];
+        if (step.Kind != "fault" || step.Seat != seat || step.Call != call) return null;
+        if (step.Fingerprint != Fingerprint(message) || step.Code == null || step.Message == null)
+            throw new InvalidDataException("保存されたAI障害と再現した局面が一致しません。");
+        cursor++;
+        return new ModuleFailure(step.Code, step.Message);
+    }
+
+    public void RecordFault(int seat, int call, object message, ModuleFailure failure) =>
+        Append(new Step("fault", 0, 0, Fingerprint(message), seat, call, failure.Code, failure.Message));
+
     public bool ReplayRoundAdvance(object result)
     {
         if (!IsReplaying) return false;
@@ -103,7 +117,7 @@ internal sealed class MatchCheckpoint
         progress.Validate();
         lock (gate)
         {
-            if (progress.Observe != Progress.Observe || progress.Length != Progress.Length) throw new InvalidOperationException("対局中の形式と対局数は固定です。");
+            if (progress.Observe != Progress.Observe || progress.Length != Progress.Length || progress.FaultMode != Progress.FaultMode) throw new InvalidOperationException("対局中の形式と対局数は固定です。");
             Replace(saved with { Progress = progress });
         }
     }

@@ -246,12 +246,15 @@ internal sealed class GamePage : ContentPage
         try
         {
             string json = Preferences.Default.Get("match-progress", "");
-            var options = string.IsNullOrEmpty(json) ? new ProgressOptions() : JsonSerializer.Deserialize<ProgressOptions>(json) ?? new();
+            if (string.IsNullOrEmpty(json)) return new(FaultMode: "match");
+            using var document = JsonDocument.Parse(json);
+            var options = document.RootElement.Deserialize<ProgressOptions>() ?? new(FaultMode: "match");
+            if (!document.RootElement.TryGetProperty("FaultMode", out _)) options = options with { FaultMode = "match" };
             options.Validate();
             return options;
         }
-        catch (JsonException) { return new(); }
-        catch (InvalidDataException) { return new(); }
+        catch (JsonException) { return new(FaultMode: "match"); }
+        catch (InvalidDataException) { return new(FaultMode: "match"); }
     }
 
     async Task<bool> ChangeProgress(ProgressOptions options)
@@ -403,17 +406,27 @@ internal sealed class GamePage : ContentPage
         string? Module(int seat) => modules[(seat + 3) % 4];
         var players = Enumerable.Range(0, 4).Select(seat => new SeatConfig(seat,
             seat == 0 && !observe ? null : Module(seat) ?? "embedded:BasicAI", [], PlayerName(seat))).ToArray();
-        var settings = new Settings("test", 5000, players)
+        var settings = new Settings(checkpoint.Progress.FaultMode, 5000, players)
         {
             rules = checkpoint.Rules, play_speed = runningProgress.Speed, series_length = runningProgress.Length,
             round_result_seconds = runningProgress.RoundDelay, final_result_seconds = runningProgress.FinalDelay
         };
         var rounds = new List<RoundSummary>();
+        bool continueOnFault = settings.mode == "match";
         var game = new LiveGame(settings)
         {
             PlayerModuleFactory = config => Module(config.seat) is string script
-                ? new SessionModule(new PythonModule(script, settings.response_timeout_ms, checkpoint, token), null, foreground.Wait, token)
-                : new SessionModule(new EmbeddedModule(strategy), observe ? checkpoint : null, foreground.Wait, token),
+                ? new SessionModule(new PythonModule(script, settings.response_timeout_ms, token), checkpoint, foreground.Wait, token, continueOnFault: continueOnFault)
+                : new SessionModule(new EmbeddedModule(strategy), observe || continueOnFault ? checkpoint : null, foreground.Wait, token, continueOnFault: continueOnFault),
+            PlayerFaulted = (seat, reason) =>
+            {
+                MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    table.SubstituteSeats.Add(seat);
+                    status.Text = $"{PlayerName(seat)} 障害・代行（罰点9,000点）";
+                    board.Invalidate();
+                }).GetAwaiter().GetResult();
+            },
             RoundFinished = (_, round) => rounds.Add(round.Summary())
         };
         string currentRound = "";
@@ -520,6 +533,7 @@ internal sealed class GamePage : ContentPage
         table.Announcement = announcement == null ? null : $"{PlayerName(state.turn_seat)} {announcement}";
         status.Text = (runningProgress.Length > 1 ? $"第{gameNumber}/{runningProgress.Length}対局　" : "") + $"{PlayerName(state.turn_seat)}の手番";
         if (table.Announcement != null) status.Text = table.Announcement;
+        if (table.SubstituteSeats.Count > 0) status.Text += "　代行席あり（各罰点9,000点）";
         board.Invalidate();
     }
 

@@ -1,11 +1,11 @@
 namespace Mahjong.AndroidApp;
 
-internal sealed record ProgressOptions(bool Observe = false, string Speed = "standard", int RoundDelay = 0, int FinalDelay = 0, int Length = 1)
+internal sealed record ProgressOptions(bool Observe = false, string Speed = "standard", int RoundDelay = 0, int FinalDelay = 0, int Length = 1, string FaultMode = "test")
 {
     public void Validate()
     {
         if (Speed is not ("standard" or "medium" or "fast") || !Settings.ResultDelays.Contains(RoundDelay) ||
-            !Settings.ResultDelays.Contains(FinalDelay) || Length < 1)
+            !Settings.ResultDelays.Contains(FinalDelay) || Length < 1 || FaultMode is not ("test" or "match"))
             throw new InvalidDataException("対局進行の設定が不正です。連続対局数は1以上を指定してください。");
     }
 

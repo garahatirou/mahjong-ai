@@ -22,6 +22,7 @@ internal sealed class TableDrawing : IDrawable
     public State? State { get; set; }
     public string[][]? RevealedHands { get; set; }
     public string[]? Result { get; set; }
+    public HashSet<int> SubstituteSeats { get; } = [];
     public HashSet<int> LegalTiles { get; set; } = [];
     public int? SelectedTile { get; set; }
     public bool ChoosingRiichi { get; set; }
@@ -34,6 +35,7 @@ internal sealed class TableDrawing : IDrawable
         RevealedHands = null;
         Result = null;
         LegalTiles.Clear();
+        SubstituteSeats.Clear();
         SelectedTile = null;
         ChoosingRiichi = false;
         LastEvent = Announcement = null;
@@ -92,6 +94,7 @@ internal sealed class TableDrawing : IDrawable
             int[] elements = System.Globalization.StringInfo.ParseCombiningCharacters(name);
             if (elements.Length > 9) name = name[..elements[8]] + "…";
             var title = $"{"東南西北"[(seat - dealer + 4) % 4]}  {name}  {player.score:N0}";
+            if (SubstituteSeats.Contains(seat)) title += " 代行";
             bool ready = player.riichi || player.riichi_pending;
             switch (seat)
             {
