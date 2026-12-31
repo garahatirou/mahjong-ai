@@ -7,7 +7,18 @@ internal sealed record AiSeatSetting(string Name, string? Module)
 {
     public static string DefaultName(int seat) => $"AI {seat}";
     public static string NormalizeName(string? name, int seat) => string.IsNullOrWhiteSpace(name) ? DefaultName(seat) : name.Trim();
-    public string ModuleLabel => Module == null ? "内蔵 BasicAI" : Path.GetFileName(Module);
+    public string ModuleLabel => Module switch
+    {
+        null or EmbeddedModule.BasicId => "内蔵 BasicAI",
+        EmbeddedModule.StrongId => "内蔵 StrongAI",
+        _ => Path.GetFileName(Module)
+    };
+    public string ModuleSummary => Module switch
+    {
+        null or EmbeddedModule.BasicId => "BasicAI",
+        EmbeddedModule.StrongId => "StrongAI",
+        _ => "Python"
+    };
 
     public static AiSeatSetting[] Load()
     {
@@ -106,11 +117,12 @@ internal sealed class AiManagementPage : ContentPage
         try
         {
             string? kind = await DisplayActionSheetAsync($"AI {i + 1} のモジュール", "戻る", null,
-                "内蔵 BasicAI", "Pythonファイルを選択（.py / .zip）", "Python BasicAI（サンプル）");
+                "内蔵 BasicAI", "内蔵 StrongAI", "Pythonファイルを選択（.py / .zip）", "Python BasicAI（サンプル）");
             string? module;
             switch (kind)
             {
                 case "内蔵 BasicAI": module = null; break;
+                case "内蔵 StrongAI": module = EmbeddedModule.StrongId; break;
                 case "Pythonファイルを選択（.py / .zip）":
                     var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Python AI（.py / .zip）" });
                     if (file == null) return;
@@ -161,19 +173,19 @@ internal sealed class AiManagementPage : ContentPage
                 ModuleTestResult result;
                 try
                 {
-                    var config = new SeatConfig((i + 1) % 4, draft[i].Module ?? "embedded:BasicAI", [], AiSeatSetting.NormalizeName(names[i].Text, i + 1));
+                    var config = new SeatConfig((i + 1) % 4, draft[i].Module ?? EmbeddedModule.BasicId, [], AiSeatSetting.NormalizeName(names[i].Text, i + 1));
                     Func<IPlayerModule> factory;
-                    if (draft[i].Module is string path)
+                    if (EmbeddedModule.IsPython(draft[i].Module))
                     {
                         await PythonRuntime.PrepareAsync(token);
-                        factory = () => new PythonModule(path, Timeout, token);
+                        factory = () => new PythonModule(draft[i].Module!, Timeout, token);
                     }
                     else
                     {
                         using var stream = await FileSystem.OpenAppPackageFileAsync("basic.json");
                         using var json = await JsonDocument.ParseAsync(stream, cancellationToken: token);
                         var strategy = json.RootElement.GetProperty("strategy").Clone();
-                        factory = () => new EmbeddedModule(strategy);
+                        factory = () => EmbeddedModule.Create(draft[i].Module, strategy);
                     }
                     result = await Task.Run(() => ModuleTest.Run(config, rules, Timeout, token, factory));
                 }

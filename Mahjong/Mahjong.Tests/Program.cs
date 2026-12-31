@@ -36,6 +36,11 @@ if (args.FirstOrDefault() == "--android-replay")
     ReplayTests.Run();
     return;
 }
+if (args is ["--android-strong"])
+{
+    EmbeddedTests.CheckStrong();
+    return;
+}
 if (args is ["--android-fault"])
 {
     EmbeddedTests.CheckFaults();

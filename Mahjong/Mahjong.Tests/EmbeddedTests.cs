@@ -41,6 +41,79 @@ static class EmbeddedTests
     }
 
 #if !NETFRAMEWORK
+    public static void CheckStrong()
+    {
+        using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));
+        var strategy = config.RootElement.GetProperty("strategy").Clone();
+        var rules = RuleOptions.Default with { east_only = true };
+        var progress = new ProgressOptions(Observe: true, Speed: "fast", FaultMode: "match");
+        // AI management order is seats 1, 2, 3, then 0.
+        string?[] modules = [EmbeddedModule.StrongId, null, EmbeddedModule.StrongId, null];
+        var desktop = Settings.Load("Config/settings.json") with { rules = rules };
+        desktop = desktop with { players = desktop.players.Select(p =>
+            modules[(p.seat + 3) % 4] == EmbeddedModule.StrongId
+                ? p with { module = "Mahjong.StrongAI/bin/{configuration}/net10.0/Mahjong.StrongAI.exe", arguments = [] }
+                : p).ToArray() };
+        string folder = Path.Combine(Path.GetTempPath(), $"MahjongStrong-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            const int seed = 123;
+            string path = Path.Combine(folder, "current-match.json");
+            var saved = MatchCheckpoint.Create(path, seed, modules, rules, progress: progress);
+            foreach (int seat in new[] { 1, 3 })
+            {
+                var player = new SeatConfig(seat, EmbeddedModule.StrongId, []);
+                var test = ModuleTest.Run(player, rules, 5000, factory: () => EmbeddedModule.Create(player.module, strategy));
+                Scenario.Check(test.Code == "ok", "StrongAI connection test");
+            }
+            var process = new LiveGame(desktop);
+            var expected = process.Play(seed, folder, null);
+            Scenario.Check(expected.status == "completed", "StrongAI process match completed");
+            string[] Decisions(LiveGame game) => File.ReadLines(game.ReplayPath!)
+                .Where(line => line.Contains("\"type\":\"decision\"")).ToArray();
+            var expectedDecisions = Decisions(process);
+
+            (MatchResult? Result, LiveGame Game) Run(MatchCheckpoint checkpoint, bool interrupt)
+            {
+                using var cancel = new CancellationTokenSource();
+                var token = cancel.Token;
+                var settings = desktop with
+                {
+                    mode = checkpoint.Progress.FaultMode,
+                    players = desktop.players.Select(p => p with
+                    {
+                        module = checkpoint.Modules[(p.seat + 3) % 4] ?? EmbeddedModule.BasicId, arguments = []
+                    }).ToArray()
+                };
+                var game = new LiveGame(settings)
+                {
+                    PlayerModuleFactory = p => new SessionModule(EmbeddedModule.Create(p.module, strategy), checkpoint,
+                        t => t.ThrowIfCancellationRequested(), token, continueOnFault: true)
+                };
+                int snapshots = 0;
+                var viewer = new TableViewer(0, (_, _, _) =>
+                {
+                    if (interrupt && ++snapshots == 80) { cancel.Cancel(); token.ThrowIfCancellationRequested(); }
+                }, (result, _) => { if (!checkpoint.ReplayRoundAdvance(result)) checkpoint.RecordRoundAdvance(result); });
+                try { return (game.Play(seed, folder, null, viewer), game); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return (null, game); }
+            }
+
+            Scenario.Check(!EmbeddedModule.IsPython(EmbeddedModule.StrongId) && !EmbeddedModule.IsPython(null)
+                && EmbeddedModule.IsPython("sample.py"), "embedded and external module routing");
+            Scenario.Check(Run(saved, true).Result == null, "mixed match interrupted");
+            saved = MatchCheckpoint.Load(path);
+            Scenario.Check(saved.Modules.SequenceEqual(modules), "StrongAI seat settings persisted");
+            var actual = Run(saved, false);
+            Scenario.Check(actual.Result != null && actual.Result.results.SequenceEqual(expected.results), "StrongAI restored results match Windows");
+            Scenario.Check(Decisions(actual.Game).SequenceEqual(expectedDecisions), "StrongAI restored decisions match Windows");
+            Scenario.Check(actual.Result!.results.Sum(r => r.score) == 100000, "StrongAI score conservation");
+            ReplayTests.CheckMatch(actual.Game.ReplayPath!, false);
+            Console.WriteLine("Android StrongAI: connection, two independent StrongAI seats, mixed match, restart, Windows decisions/result parity and replay passed");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
     public static void CheckSeries(string? fixturePath = null)
     {
         using var config = JsonDocument.Parse(File.ReadAllText("Config/basic.json"));

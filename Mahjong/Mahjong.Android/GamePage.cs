@@ -202,7 +202,7 @@ internal sealed class GamePage : ContentPage
         resumeMatch.IsVisible = hasSave;
         newMatch.IsEnabled = resumeMatch.IsEnabled = table.Images.Count == 38;
         replayHistory.IsEnabled = table.Images.Count == 38;
-        aiSummary.Text = string.Join("　", aiSettings.Take(configuredProgress.Observe ? 4 : 3).Select(s => $"{s.Name}：{(s.Module == null ? "内蔵" : "Python")}"));
+        aiSummary.Text = string.Join("　", aiSettings.Take(configuredProgress.Observe ? 4 : 3).Select(s => $"{s.Name}：{s.ModuleSummary}"));
         string format = configuredRules.east_only ? "東風戦" : "東南戦";
         ruleSummary.Text = $"{(configuredRules.m_league ? "Mリーグ方式" : "標準方式")}　{format}";
         if (active == null) status.Text = $"{(configuredProgress.Observe ? "AI4人・観戦" : "人間1人・AI3人")}　{format}　{configuredProgress.Length}対局";
@@ -333,7 +333,7 @@ internal sealed class GamePage : ContentPage
             matchNames = checkpoint.Names;
             speed.Text = "速度 " + runningProgress.SpeedLabel;
             speed.IsVisible = true;
-            if (checkpoint.Modules.Any(m => m != null)) await PythonRuntime.PrepareAsync(token);
+            if (checkpoint.Modules.Any(EmbeddedModule.IsPython)) await PythonRuntime.PrepareAsync(token);
             var series = new Series(checkpoint.Progress.Length);
             foreach (var finished in checkpoint.Finished) series.Complete(finished.Result, finished.Rounds);
             var presentation = new ResultPresentation(code => ImageSource.FromStream(() => new MemoryStream(tileAssets[code])), PlayerName);
@@ -405,7 +405,7 @@ internal sealed class GamePage : ContentPage
         bool observe = checkpoint.Progress.Observe;
         string? Module(int seat) => modules[(seat + 3) % 4];
         var players = Enumerable.Range(0, 4).Select(seat => new SeatConfig(seat,
-            seat == 0 && !observe ? null : Module(seat) ?? "embedded:BasicAI", [], PlayerName(seat))).ToArray();
+            seat == 0 && !observe ? null : Module(seat) ?? EmbeddedModule.BasicId, [], PlayerName(seat))).ToArray();
         var settings = new Settings(checkpoint.Progress.FaultMode, 5000, players)
         {
             rules = checkpoint.Rules, play_speed = runningProgress.Speed, series_length = runningProgress.Length,
@@ -415,9 +415,9 @@ internal sealed class GamePage : ContentPage
         bool continueOnFault = settings.mode == "match";
         var game = new LiveGame(settings)
         {
-            PlayerModuleFactory = config => Module(config.seat) is string script
-                ? new SessionModule(new PythonModule(script, settings.response_timeout_ms, token), checkpoint, foreground.Wait, token, continueOnFault: continueOnFault)
-                : new SessionModule(new EmbeddedModule(strategy), observe || continueOnFault ? checkpoint : null, foreground.Wait, token, continueOnFault: continueOnFault),
+            PlayerModuleFactory = config => EmbeddedModule.IsPython(Module(config.seat))
+                ? new SessionModule(new PythonModule(Module(config.seat)!, settings.response_timeout_ms, token), checkpoint, foreground.Wait, token, continueOnFault: continueOnFault)
+                : new SessionModule(EmbeddedModule.Create(Module(config.seat), strategy), observe || continueOnFault ? checkpoint : null, foreground.Wait, token, continueOnFault: continueOnFault),
             PlayerFaulted = (seat, reason) =>
             {
                 MainThread.InvokeOnMainThreadAsync(() =>
